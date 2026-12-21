@@ -49,6 +49,10 @@ export default {
    const records=results.slice(0,200).map(r=>({...r,decision:JSON.parse(r.decision)}))
    return response({unit:'USDT cents',initial:INITIAL_CENTS,target:GOAL_CENTS,records,next:results.length>200?'/api/events/goal?after='+records.at(-1).id:null})
   }
+  if(url.pathname==='/api/radar'&&request.method==='GET'){
+   if(!env?.DB)return response({error:'NO_STORE'},503)
+   return response(await radarStatus(env.DB))
+  }
   if(url.pathname==='/api/events/agent')return eventsAPI(request,env)
   if(request.method!=='GET')return new Response(null,{status:405})
   if(url.pathname==='/')return new Response(page,{headers:{'content-type':'text/html; charset=utf-8','referrer-policy':'no-referrer','cache-control':'no-cache'}})
@@ -63,5 +67,6 @@ export default {
  },
  async scheduled(_controller,env){
   await tickEvents(env)
+  if(env?.DB)await tickRadar(env)
  }
 }

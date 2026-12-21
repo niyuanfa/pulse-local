@@ -17,6 +17,7 @@ body{margin:0;background:#f5f7fb;color:var(--ink);font:14px/1.5 Inter,-apple-sys
 /* DUAL_CSS */
 /* PAPER_CSS */
 /* DESK_CSS */
+/* SCAN_STYLE */
 
 </style></head>
 <body>
@@ -29,7 +30,7 @@ body{margin:0;background:#f5f7fb;color:var(--ink);font:14px/1.5 Inter,-apple-sys
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const paths={overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',radar:'M20.8 10a9 9 0 1 1-6.7-6.8 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M12 11a1 1 0 1 0 .1 0',activity:'M2 12h5l3-9 4 18 3-9h5',cash:'M3 20V5M3 20h18M8 16v-5m5 5V5m5 11V9',news:'M3 5a2 2 0 0 1 2-2h13v16a2 2 0 0 0 4 0V8h-4M3 5v14a2 2 0 0 0 2 2h15M7 7h7v4H7zM7 15h7M7 18h4',bell:'M18 9a6 6 0 1 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4',refresh:'M20 4v6h-6M4 20v-6h6M4 9a8.5 8.5 0 0 1 15-2l1 3M20 15a8.5 8.5 0 0 1-15 2l-1-3',settings:'M10 2h4l.7 2.6 2 .9 2.4-1.1 2 3.5-1.8 2v4.2l1.8 2-2 3.5-2.4-1.1-2 .9L14 22h-4l-.7-2.6-2-.9-2.4 1.1-2-3.5 1.8-2V10L3 8l2-3.5 2.4 1 2-.9zM15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0',close:'M6 6l12 12M6 18L18 6',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',collapse:'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6',line:'M3 19h18M3 15l6-6 4 4 8-9',candle:'M6 2v5m0 9v6M3 7h6v9H3zm15-5v9m0 6v5m-3-11h6v6h-6z',tune:'M3 7h6m4 0h8M3 17h11m4 0h3M9 4v6h4V4zM14 14v6h4v-6z',entry:'M3 17l7-7 4 4 7-8m-7 0h7v7',reverse:'M4 10a8 8 0 0 1 14-3l2 3M15 10h5V5M20 14a8 8 0 0 1-14 3l-2-3m0 5v-5h5',users:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2m10-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0m4-4a4 4 0 0 1 0 8m1 3a5 5 0 0 1 5 5v2',brain:'M12 6c0-5-6-5-6 0-4 0-5 6-2 8-2 4 2 6 4 5 0 3 4 3 4 0V6c0-5 6-5 6 0 4 0 5 6 2 8 2 4-2 6-4 5 0 3-4 3-4 0M6 6l2 2m10-2-2 2M4 14l3-1m13 1-3-1M9 16l3-3 3 3',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.4',plus:'M5 12h14m-7-7v14',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2'}
 const ic=(n,w=18)=>'<svg class="ico" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[n]+'"/></svg>'
-const defaultCoins=['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','LINK','AVAX','SUI'],tfs={'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1d':1440}, tabs=['市场总览','信号中心','资金追踪','AI 快讯','双均线','模拟交易','永续策略','事件合约']
+const defaultCoins=['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','LINK','AVAX','SUI'],tfs={'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1d':1440}, tabs=['市场总览','信号中心','资金追踪','AI 快讯','双均线','模拟交易','永续策略','事件合约','启动雷达']
 const coinNames={BTC:'比特币',ETH:'以太',SOL:'索拉纳',BNB:'币安币',XRP:'瑞波',DOGE:'狗狗币',ADA:'卡尔达诺',LINK:'预言机',AVAX:'雪崩',SUI:'隋',HOME:'家园',STRK:'Starknet'}
 const altCoinColors=['#b8922a','#2153cd','#285aea','#e64449','#4799de','#0f9d8e','#c45c26','#5b4bdb','#d97706','#0e7490']
 function icon(i,w=23){if(i>=5)return '<span class="altCoin" style="background:'+altCoinColors[(i-5)%altCoinColors.length]+';width:'+w+'px;height:'+w+'px">'+coins[i][0]+'</span>';return '<svg class="coinicon" width="'+w+'" height="'+w+'" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="'+['#ff9816','#627eec','#131522','#f3b711','#202b3d'][i]+'"/>'+[
@@ -315,7 +316,9 @@ function render(){
  let focus=document.activeElement?.id==='input'&&!$('#modal').open
  if(focus){status();strip();return}
  compute();observer.disconnect();strip();status()
- $('nav').innerHTML=[0,6,7,4,5,1,2,3].map(i=>'<button class="'+(i===tab?'active':'')+'" data-tab="'+i+'">'+ic(['overview','radar','cash','brain','line','activity','cash','clock'][i],17)+tabs[i]+'</button>').join('')
+ $('nav').innerHTML=[0,8,6,7,4,5,1,2,3].map(i=>'<button class="'+(i===tab?'active':'')+'" data-tab="'+i+'">'+ic(['overview','radar','cash','brain','line','activity','cash','clock','radar'][i],17)+tabs[i]+'</button>').join('')
+ $('#strip').hidden=tab===8
+ if(tab===8){$('#main').innerHTML='<div id="scanRoot">'+scanView()+'</div>';return}
  if(!opts.demo&&!data.live&&tab!==3&&tab!==5&&tab<6){$('#main').innerHTML=waitingPanel();paintPartial();return}
  $('#main').innerHTML=tab===0?'<div class="quickDesk"><b>'+coins[idx]+'/USDT</b>'+more(6,'AI 永续策略')+more(7,'事件合约')+more(5,'模拟交易')+'</div>'+btcCard()+'<div class="grid">'+pricePanel()+radar()+'</div>'+maHome()+'<div class="grid bottom">'+newsPanel()+trader()+flow()+'</div>':tab===1?signalPage():tab===2?moneyPage():tab===4?maPage():tab===5?paperPage():tab===6?perpPage():tab===7?eventPage():newsPage()
  if(tab===5){paperDraw();paperDrag()}
@@ -356,13 +359,14 @@ const entryRule='多头要求 EMA 7 和收盘价均高于 EMA 25，RSI 在 52 �
 document.addEventListener('click',e=>{
  let b=e.target.closest('button');if(!b)return
  let d=b.dataset
+ if(d.scan){scanNotify();return}
  if(d.pan){panAct(d.pan);return}
  if(d.desk){deskAction(d.desk);return}
  if(d.paper){paperAction(d.paper);return}
  if(d.ma){maAction(d.ma);return}
  if(d.act?.startsWith('btc'))btcAction(d.act)
  else if(d.act)action(d.act)
- if(d.tab!=null){pendingCoin=null;chartEpoch++;requested='';if($('#main textarea'))draft=$('#main textarea').value;close();tab=+d.tab;filter='全部';if(tab===5){paperOpen();return}if(tab===6||tab===7){deskOpen();return}if(location.hash)history.replaceState(null,'',location.pathname);if(tab===4){loadDual();warmDual()}warmFrames();render();if(tab===0)fetchBTC();window.scrollTo(0,0)}
+ if(d.tab!=null){pendingCoin=null;chartEpoch++;requested='';if($('#main textarea'))draft=$('#main textarea').value;close();tab=+d.tab;filter='全部';if(tab===8){history.replaceState(null,'',location.pathname+'#radar');render();pollRadar();window.scrollTo(0,0);return}if(tab===5){paperOpen();return}if(tab===6||tab===7){deskOpen();return}if(location.hash)history.replaceState(null,'',location.pathname);if(tab===4){loadDual();warmDual()}warmFrames();render();if(tab===0)fetchBTC();window.scrollTo(0,0)}
  if(d.add){addWatch(d.add,d.prec);return}
  if(d.drop){dropWatch(d.drop);return}
  if(d.coin!=null&&tab===0&&data.live&&!opts.demo){switchOverviewCoin(+d.coin);return}
@@ -638,6 +642,7 @@ async function loadNews(){
 /* PAPER_MODEL */
 /* TRIAL_MODEL */
 /* DESK_MODEL */
+/* SCAN_VIEW */
 /* LIVE_DATA */
 for(let [a,b] of Object.entries({alerts:'bell',refresh:'refresh',settings:'settings',close:'close'}))$('[data-act="'+a+'"]').innerHTML=ic(b,20)
 if(['#paper','#perp','#events'].includes(location.hash)){
@@ -646,9 +651,11 @@ if(['#paper','#perp','#events'].includes(location.hash)){
  if(tab===7&&idx>1)idx=0;tf=tab===5?'4h':tab===6?'5m':'1m';data=initialData()
  if(tab===5){paper.coin=idx;paperFetch()}else deskLoad(true)
 }
-setInterval(()=>{if(!document.hidden&&tab>=6){if(opts.auto)deskLoad();deskPaint()}},5000)
+if(location.hash==='#radar')tab=8
+setInterval(()=>{if(!document.hidden&&(tab===6||tab===7)){if(opts.auto)deskLoad();deskPaint()}},5000)
 render();refresh();connectStream();connectQuotes();warmFrames();loadNews()
 setInterval(maintainLive,5000)
+setInterval(pollRadar,45000);pollRadar()
 setInterval(tickTrialPage,1000)
 tickTrialPage()
 setInterval(()=>{if(!document.hidden&&(tab===0||tab===6))barClock()},1000)

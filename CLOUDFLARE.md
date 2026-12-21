@@ -123,3 +123,5 @@ npx wrangler deploy
 - 10 分钟支付率 80% 时，即使全胜，单笔净 EV 上限也只有 +80%。页面上的 EV 只按真实结算计算。
 
 目标账本新增 `drizzle/0005_goal.sql`，仅创建独立表和索引。首次上线后核对事件合约页与登录后的 `/api/events/goal`。每个币种的新一轮预测才会产生新记录。检查记录的 recorded 早于 start，未结算记录的 pnl 为空。Cloudflare Cron 负责训练和结算，关闭浏览器无需暂停。
+
+启动雷达需要 `drizzle/0006_radar.sql` 和中继的 `/radar` 路由。沿用 BINANCE_PROXY 和 BINANCE_PROXY_SECRET，不向浏览器暴露。Worker 每五分钟采集并持久化，登录后可从 `/api/radar` 查询最近扫描及至多 20 条提醒。本地服务配置 SiliconFlow 密钥后直接获取公开行情。

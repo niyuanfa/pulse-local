@@ -1,3 +1,5 @@
+import {tickRadar,scanSchema} from './radar.mjs'
+import {radarMarket} from '../relay/market.js'
 import { tickEvents } from './event-agent.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
@@ -58,7 +60,8 @@ const env = {
   }
 }
 
-let agentTimer
+db.exec(scanSchema)
+let agentTimer,radarTimer
 const server = createServer(async (req,res) => {
   function fail(code, message) {
     res.writeHead(code, {'content-type':'text/plain; charset=utf-8'})
@@ -112,9 +115,14 @@ server.once('error', error=>{
   process.exitCode=1
 })
 server.listen(port,'127.0.0.1',()=>{
+  if(process.env.SILICONFLOW_API_KEY){
+    const scan=()=>tickRadar({...env,radarMarket}).catch(e=>console.error('启动扫描失败',e.message))
+    radarTimer=setInterval(scan,60000)
+    void scan()
+  }
   agentTimer=setInterval(()=>tickEvents(env),2000)
   void tickEvents(env)
   console.log('Pulse 本地版  http://127.0.0.1:'+server.address().port)
   console.log('模拟账本  '+file+'\n按 Ctrl+C 结束')
 })
-for (const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>{clearInterval(agentTimer);server.close(()=>process.exit(0))})
+for (const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>{clearInterval(agentTimer);clearInterval(radarTimer);server.close(()=>process.exit(0))})

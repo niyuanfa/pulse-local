@@ -1,0 +1,15 @@
+#strip[hidden]{display:none}
+#scanRoot{padding-top:18px}
+.scanGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.scanDesk .panel{min-width:0;margin:0}
+.scanPair{font-weight:700;font-size:18px;color:var(--ink);text-decoration:none}
+.scanPair:hover,.scanPair:hover small{color:var(--blue)}
+.scanLead{border-top:1px solid var(--border);padding-top:12px;color:#3c537b;line-height:1.7;margin:12px 0 6px}
+.scanData{display:grid;grid-template-columns:1fr 1.32fr;align-items:center;gap:20px;margin:16px 0}
+.scanData svg{width:100%;display:block;max-height:125px}
+.scanNumbers{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-variant-numeric:tabular-nums}
+.scanNumbers b{display:block;font-size:16px}
+.scanCard .hint{margin:6px 0;line-height:1.7}
+.scanDesk .tablewrap{overflow:auto}
+@media(max-width:1040px){.scanGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.scanNumbers b{font-size:13px}.scanData{gap:10px;grid-template-columns:1fr 1.6fr}.scanData small{font-size:11px}.scanNumbers{gap:6px}}
