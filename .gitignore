@@ -6,4 +6,6 @@ node_modules/
 !.env.example
 .dev.vars
 .wrangler/
+.vercel/
+relay/.vercel/
 .DS_Store

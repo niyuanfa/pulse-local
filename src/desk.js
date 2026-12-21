@@ -1,6 +1,6 @@
 function dragPlot(el,count,slide,reset){
  let start=null
- el.onpointerdown=e=>{if(e.button!==0)return;el.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY,dx:Math.max(1,(el.clientWidth-74)/count()),done:0};el.style.cursor='grabbing'}
+ el.onpointerdown=e=>{if(e.button!==0)return;try{el.setPointerCapture(e.pointerId)}catch{}start={x:e.clientX,y:e.clientY,dx:Math.max(1,(el.clientWidth-74)/count()),done:0};el.style.cursor='grabbing'}
  el.addEventListener('pointermove',e=>{
   if(!start||!el.hasPointerCapture(e.pointerId))return
   const steps=Math.trunc((e.clientX-start.x)/start.dx)
@@ -18,14 +18,14 @@ async function deskRates(pair){
  rateCache[pair]={data,until:Date.now()+180000};return data
 }
 const xp={seq:0,asset:'',quote:null,order:null,one:null,pos:null,oi:null,at:0,busy:false,
- leverage:read('deskLev',3),cash:read('deskCash',10000),risk:read('deskRisk',.5),term:10,stake:10,bonus:null,cost:0,quoted:0,series:null,sample:null,task:0}
+ leverage:read('deskLev',3),cash:read('deskCash',10000),risk:read('deskRisk',.5),term:10,stake:10,bonus:null,cost:0,quoted:0,series:null,sample:null,task:0,chartFrame:'1m',chartTask:0}
 function deskPicker(){
  return '<div class="xCoins">'+coins.map((v,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'chosen':'')+'">'+v+'</button>').join('')+'</div>'
 }
 function deskOpen(force=false){
  if(tab===7&&idx>1){idx=0;force=true;toast('事件合约目前只分析 BTC 与 ETH')}
  history.replaceState(null,'','?coin='+coins[idx]+(tab===7?'#events':'#perp'))
- if(tab===7&&xp.seriesPair&&xp.seriesPair!==symbol())Object.assign(xp,{series:null,sample:null,seriesPair:'',quote:null})
+ if(tab===7&&xp.seriesPair&&xp.seriesPair!==symbol())Object.assign(xp,{series:null,sample:null,seriesPair:'',quote:null,chartSeries:null,chartPair:'',chartShown:''})
  if(tab===7&&typeof pollTrials==='function'){trialState=null;pollTrials()}
  const next=tab===7?'1m':force?plotFrame():'5m'
  if(force||tf!==next){tf=next;reset()}else render()
@@ -56,9 +56,10 @@ async function deskLoad(force=false){
  if(tab<6||opts.demo)return
  const pair=symbol()
  if(xp.asset!==pair){
-  Object.assign(xp,{asset:pair,quote:null,one:null,order:null,pos:null,oi:null,busy:false,at:0,series:null,seriesPair:'',sample:null,bonus:null,quoted:0});xp.task++
+  Object.assign(xp,{asset:pair,quote:null,one:null,order:null,pos:null,oi:null,busy:false,at:0,series:null,seriesPair:'',sample:null,bonus:null,quoted:0,chartSeries:null,chartPair:'',chartShown:''});xp.task++;eventResetView()
  }
  if(tab===7&&(force||(Date.now()-(xp.sample?.at||0)>60000||Date.now()-(xp.sample?.end||0)>=eventFrames[xp.term][1]*60000))&&(!xp.loading||force))eventLoad()
+ if(tab===7)eventChartLoad(force)
  if(xp.busy||!force&&Date.now()-xp.at<13000)return
  const id=++xp.seq;xp.at=Date.now();xp.busy=true
  const take=async(k,path,f)=>{
@@ -76,7 +77,7 @@ function deskPaint(){
  if(tab===7&&$('#xEvent')){$('#xEvent').innerHTML=eventBody();eventPaint()}
 }
 function xNews(){
- const names=['比特币','以太','索拉纳','币安币','瑞波','狗狗币','卡尔达诺','预言机','雪崩','隋']
+ const names=coins.map(c=>coinNames[c]||c)
  const re=new RegExp('(^|[^a-z])'+coins[idx]+'(?![a-z])|'+names[idx]+'|美联储|美国非农|通胀|FOMC|CPI|加密市场|加密货币|利率决议','i')
  const rows=newsLive?news.filter(n=>!n.demo&&Date.now()-n.ts<6*36e5&&re.test(n.title)):[]
  const ok=newsLive&&Date.now()-newsAt<600000&&news.some(n=>Date.now()-n.ts<6*36e5)
@@ -181,8 +182,9 @@ function eventEV(stat,stake,bonus,cost){
 }
 const eventPool=new Map(),eventPending=new Map()
 let termChoice=0
-function eventBars(term){
- const pair=symbol(),[frame,mins]=eventFrames[term],step=mins*60000,key=pair+'/'+frame
+function eventBars(frame){
+ const pair=symbol(),mins=tfs[frame],step=mins*60000,key=pair+'/'+frame
+ if(!mins)return Promise.reject(Error())
  const previous=eventPool.get(key)
  if(previous&&Date.now()-previous.at<55000&&last(previous.bars).t+step>Date.now())return Promise.resolve(previous.bars)
  if(eventPending.has(key))return eventPending.get(key)
@@ -202,6 +204,11 @@ function eventBars(term){
    try{const prev=await pull(bars[0].t-1);if(last(prev).t+step!==bars[0].t)break;bars=prev.concat(bars)}catch{break}
   }
   bars=bars.slice(-6000)
+  try{
+   const volRows=await market('/fapi/v1/klines?symbol='+pair+'&interval='+frame+'&limit=1500')
+   const volMap=new Map(volRows.map(r=>[+r[0],[+r[5],+r[7]]]))
+   bars=bars.map(k=>{const hit=volMap.get(k.t);return hit&&hit.every(Number.isFinite)?{...k,vol:hit[0],v:hit[1]}:k})
+  }catch{}
   eventPool.set(key,{bars,at:Date.now()});return bars
  })().finally(()=>eventPending.delete(key))
  eventPending.set(key,work)
@@ -211,10 +218,11 @@ async function eventLoad(){
  const key=++xp.task,pair=symbol(),term=xp.term
  xp.loading=true;xp.err=''
  try{
-  const bars=await eventBars(term)
+  const bars=await eventBars(eventFrames[term][0])
   if(key!==xp.task||pair!==symbol()||term!==xp.term||opts.demo)return
   xp.series=bars;xp.seriesPair=pair;xp.sample=eventStudy(bars,term/eventFrames[term][1])
-  if(tab===7)for(const t of [10,30,1440])if(!eventPool.has(pair+'/'+eventFrames[t][0]))eventBars(t).catch(()=>{})
+  if(eventFrame()===eventFrames[term][0]){xp.chartSeries=bars;xp.chartPair=pair;xp.chartShown=eventFrame();xp.chartAt=Date.now()}
+  if(tab===7)for(const t of [10,30,1440])if(!eventPool.has(pair+'/'+eventFrames[t][0]))eventBars(eventFrames[t][0]).catch(()=>{})
  }catch{if(key===xp.task)xp.err='指数 K 线不可用，暂缓分析。'}
  finally{if(key===xp.task){xp.loading=false;deskPaint()}}
 }
@@ -222,7 +230,7 @@ async function chooseTerm(term){
  const id=++termChoice,seq=serial
  if(!Object.hasOwn(eventFrames,term)||term===xp.term)return
  try{
-  const bars=opts.demo?null:await eventBars(term)
+  const bars=opts.demo?null:await eventBars(eventFrames[term][0])
   if(id!==termChoice||seq!==serial||tab!==7)return
   const sample=bars?eventStudy(bars,term/eventFrames[term][1]):null
   Object.assign(xp,{term,series:bars,seriesPair:symbol(),sample,bonus:null,quoted:0,err:'',loading:false,task:xp.task+1})
@@ -236,13 +244,50 @@ function eventQuote(pair=symbol()){
  return q&&+q.indexPrice>0&&Math.abs(Date.now()-q.time)<20000?q:null
 }
 function eventSeries(){return xp.seriesPair===symbol()?xp.series:null}
+const eventFrame=()=>xp.chartFrame||'1m'
+function eventChartSeries(){
+ const pair=symbol(),frame=eventFrame()
+ if(xp.chartPair===pair&&xp.chartShown===frame&&xp.chartSeries?.length)return xp.chartSeries
+ if(frame===eventFrames[xp.term][0])return eventSeries()
+ return null
+}
+const ev={inspect:false,pointer:null,scale:null,count:90,view:null}
+function eventResetView(){
+ ev.inspect=false;ev.pointer=null;ev.scale=null;ev.count=90;xp.offset=0
+}
+async function eventChartLoad(force=false){
+ if(tab!==7||opts.demo||xp.chartWant)return
+ const pair=symbol(),frame=eventFrame()
+ if(!force&&xp.chartPair===pair&&xp.chartShown===frame&&xp.chartSeries?.length&&Date.now()-(xp.chartAt||0)<50000)return
+ const id=++xp.chartTask
+ try{
+  const bars=await eventBars(frame)
+  if(id!==xp.chartTask||pair!==symbol()||frame!==eventFrame()||tab!==7||opts.demo)return
+  xp.chartSeries=bars;xp.chartPair=pair;xp.chartShown=frame;xp.chartAt=Date.now()
+  if(tab===7)eventPaint()
+ }catch{}
+}
+async function chooseEventChart(frame){
+ if(!Object.hasOwn(tfs,frame)||frame===eventFrame()&&!xp.chartWant)return
+ const pair=symbol(),id=++xp.chartTask
+ xp.chartWant=frame
+ for(const b of all('.eventChart [data-evchart]'))b.classList.toggle('active',b.dataset.evchart===frame)
+ try{
+  const bars=opts.demo?null:await eventBars(frame)
+  if(id!==xp.chartTask||pair!==symbol()||xp.chartWant!==frame||tab!==7)return
+  xp.chartFrame=frame;xp.chartWant='';xp.chartSeries=bars;xp.chartPair=pair;xp.chartShown=frame;xp.chartAt=Date.now()
+  eventResetView();eventPaint()
+ }catch{
+  if(id===xp.chartTask&&tab===7){xp.chartWant='';for(const b of all('.eventChart [data-evchart]'))b.classList.toggle('active',b.dataset.evchart===eventFrame());toast(frame+' 指数 K 线暂缺，已保留原图')}
+ }
+}
 function eventLivePx(pair=symbol()){
  const q=eventQuote(pair)
  if(q)return +q.indexPrice
  return pair===symbol()&&xp.seriesPair===pair?last(xp.series||[])?.c||null:null
 }
 function eventEntryPx(){
- const o=trialState?.active
+ const o=trialState?.active||trialState?.train?.active
  return o&&o.pair===symbol()&&o.entry>0?o.entry:null
 }
 function eventMarks(){
@@ -250,11 +295,11 @@ function eventMarks(){
  return '<span class="live">实时指数</span>'+(entry?'<span class="entry">开仓 '+fm(entry,4)+'</span>':'<span>开仓后显示开仓价线</span>')
 }
 function eventChart(){
- const live=eventLivePx()
- return '<section class="panel eventChart"><div class="between wrap"><div class="row wrap">'+icon(idx,28)+'<h2>'+coins[idx]+'USDT</h2><strong id="eventLive">'+(live?fm(live,4):'—')+'</strong></div><div class="eventMarks" id="eventMarks">'+eventMarks()+'</div></div><canvas id="evPlot" aria-label="指数K线，实时价格与开仓价格"></canvas><div class="hint">绿虚线是实时指数，灰虚线是本轮开仓价。拖动回看，双击复位。</div></section>'
+ const live=eventLivePx(),frame=xp.chartWant||eventFrame()
+ return '<section class="panel eventChart"><div class="between wrap"><div class="row wrap">'+icon(idx,28)+'<h2>'+coins[idx]+'USDT</h2><strong id="eventLive">'+(live?fm(live,4):'—')+'</strong></div><div class="eventMarks" id="eventMarks">'+eventMarks()+'</div></div><div class="times">'+Object.keys(tfs).map(t=>'<button data-evchart="'+t+'" class="'+(frame===t?'active':'')+'">'+t+'</button>').join('')+'</div><div class="evPlot"><canvas id="evPlot" aria-label="指数K线，实时价格与开仓价格"></canvas><div class="tip" hidden></div></div><div class="hint">绿虚线是实时指数，灰虚线是本轮开仓价。点一下打开开高低收，拖动十字线；关闭后拖动回看，双击复位。</div></section>'
 }
 function eventPage(){
- return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section>'+eventChart()+'<section class="panel" id="trialAgent">'+trialMarkup()+'</section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
+ return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section><section class="panel goalPanel" id="goalLedger">'+goalMarkup()+'</section>'+eventChart()+'<section class="panel" id="trialAgent">'+trialMarkup()+'</section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
 }
 function eventBody(){
  const f=xFactors(),s=xp.seriesPair===symbol()&&!opts.demo?xp.sample:null
@@ -284,7 +329,7 @@ function eventBody(){
 let eventQuoteAt={},eventQuoteBusy=false
 async function eventLive(){
  if(tab!==7||opts.demo||document.hidden||eventQuoteBusy)return
- const pair=symbol(),orderPair=trialState?.active?.pair
+ const pair=symbol(),orderPair=(trialState?.active||trialState?.train?.active)?.pair
  const need=[pair,orderPair].filter((v,i,a)=>v&&a.indexOf(v)===i&&Date.now()-(eventQuoteAt[v]||0)>=900)
  if(!need.length)return
  eventQuoteBusy=true
@@ -297,7 +342,7 @@ async function eventLive(){
    if(item===symbol()){xp.quote=q;xp.asset=item}
   }))
   if(tab!==7)return
-  const live=$('#eventLive'),trial=$('#trialLive'),chart=eventLivePx(),order=eventLivePx(trialState?.active?.pair||symbol())
+  const live=$('#eventLive'),trial=$('#trialLive'),chart=eventLivePx(),order=eventLivePx((trialState?.active||trialState?.train?.active)?.pair||symbol())
   if(live&&chart)live.textContent=fm(chart,4)
   if(trial&&order)trial.textContent=trialPrice(order)
   eventPaint()
@@ -306,25 +351,27 @@ async function eventLive(){
 }
 function eventPaint(){
  const marks=$('#eventMarks');if(marks)marks.innerHTML=eventMarks()
- const liveTag=$('#eventLive'),live=eventLivePx()
- if(liveTag)liveTag.textContent=live?fm(live,4):'—'
- const el=$('#evPlot'),series=eventSeries()
- if(el&&!series?.length){const ctx=el.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,el.width,el.height);return}
+ const liveTag=$('#eventLive'),liveNow=eventLivePx()
+ if(liveTag)liveTag.textContent=liveNow?fm(liveNow,4):'—'
+ const el=$('#evPlot'),tip=$('.eventChart .tip'),series=eventChartSeries()
+ if(el&&!series?.length){const ctx=el.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,el.width,el.height);if(tip)tip.hidden=true;return}
  if(!el||!series?.length)return
- const key=symbol()+xp.term
- if(xp.chartKey!==key){xp.chartKey=key;xp.offset=0}
- const plot=()=>{
+ const key=symbol()+'/'+(xp.chartShown||eventFrame())
+ if(xp.chartKey!==key){xp.chartKey=key;eventResetView()}
  const w=el.clientWidth,h=el.clientHeight,dpr=window.devicePixelRatio||1
  if(w<80||!h)return
  el.width=w*dpr;el.height=h*dpr
  const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h)
- const live=eventLivePx(),entry=eventEntryPx()
- const end=series.length-(xp.offset||0),a=series.slice(Math.max(0,end-90),end).map(k=>({...k}))
+ const live=eventLivePx(),entry=eventEntryPx(),count=Math.min(series.length,ev.count||90)
+ const end=series.length-(xp.offset||0),a=series.slice(Math.max(0,end-count),end).map(k=>({...k}))
  if(!a.length)return
  if(!xp.offset&&live){const k=a[a.length-1];k.c=live;k.h=Math.max(k.h,live);k.l=Math.min(k.l,live)}
  let lo=Math.min(...a.map(k=>k.l),live??Infinity,entry??Infinity),hi=Math.max(...a.map(k=>k.h),live??-Infinity,entry??-Infinity)
  const pad=(hi-lo)*.08||hi*.001||1;lo-=pad;hi+=pad
- const axis=w<560?78:108,y=v=>16+(hi-v)/(hi-lo||1)*(h-48),dx=(w-axis-8)/a.length,m=w-axis
+ const auto=hi-lo
+ if(ev.scale){hi=ev.scale.mid+ev.scale.range/2;lo=hi-ev.scale.range}
+ const axis=w<560?78:108,volH=opts.volume?50:0,floor=h-32-volH,y=v=>16+(hi-v)/(hi-lo||1)*(floor-16),dx=(w-axis-8)/a.length,m=w-axis
+ ev.view={a,dx,m,w,h,lo,hi,axis,auto,y,volH,floor}
  ctx.font='12px Arial';ctx.textBaseline='middle'
  for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3,yy=y(v);ctx.strokeStyle='#e8eef8';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(m,yy);ctx.stroke();if([live,entry].every(p=>!(p>0)||Math.abs(y(p)-yy)>14)){ctx.fillStyle='#687997';ctx.textAlign='left';ctx.fillText(fm(v,2),m+6,yy)}}
  a.forEach((k,i)=>{
@@ -334,30 +381,155 @@ function eventPaint(){
   ctx.fillRect(x-bw/2,y(Math.max(k.o,k.c)),bw,Math.max(1,y(Math.min(k.o,k.c))-y(Math.max(k.o,k.c))))
   if(i%(w<550?45:18)===0){ctx.fillStyle='#687997';ctx.textAlign='center';ctx.fillText(maTime(k.t).slice(5),x,h-10)}
  })
- const tags=[]
- const mark=(v,col,label,side)=>{
-  if(!(v>0))return
-  const yy=clamp(y(v),16,h-32)
-  ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(m,yy);ctx.stroke();ctx.setLineDash([])
-  tags.push({v,col,label,side,yy})
+ if(opts.volume){
+  const maxVol=Math.max(1,...a.map(k=>barVol(k))),base=h-27
+  ctx.strokeStyle='#ebeff5';ctx.beginPath();ctx.moveTo(0,h-78);ctx.lineTo(m,h-78);ctx.stroke()
+  ctx.fillStyle='#7b889e';ctx.textAlign='left';ctx.fillText('成交量  '+unit(barVol(last(a)))+' '+coins[idx],0,h-68)
+  ctx.globalAlpha=.55
+  a.forEach((k,i)=>{const x=(i+.5)*dx,bw=Math.max(2,dx*.62);ctx.fillStyle=k.c>=k.o?'#0bb48a':'#f45164';ctx.fillRect(x-bw/2,base,bw,-barVol(k)/maxVol*31)})
+  ctx.globalAlpha=1
  }
- mark(entry,'#687997','开仓','right')
- mark(live,'#0bb48a','实时','left')
- if(tags.length===2&&Math.abs(tags[0].yy-tags[1].yy)<22){tags[0].yy=clamp(tags[0].yy+12,16,h-32);tags[1].yy=clamp(tags[1].yy-12,16,h-32)}
+ const tags=[]
+ const mark=(v,col)=>{
+  if(!(v>0))return
+  const yy=clamp(y(v),16,floor)
+  ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(m,yy);ctx.stroke();ctx.setLineDash([])
+  tags.push({v,col,yy})
+ }
+ mark(entry,'#687997')
+ mark(live,'#0bb48a')
+ if(tags.length===2&&Math.abs(tags[0].yy-tags[1].yy)<22){tags[0].yy=clamp(tags[0].yy+12,16,floor);tags[1].yy=clamp(tags[1].yy-12,16,floor)}
  for(const tag of tags){
   const text=fm(tag.v,w<560?2:4),tw=Math.min(axis-8,ctx.measureText(text).width+10),tx=m+4
   ctx.fillStyle=tag.col;ctx.fillRect(tx,tag.yy-10,tw,20)
   ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(text,tx+5,tag.yy)
  }
+ const legend=k=>{
+  const ch=k.c-k.o,tone=color(ch),move=(ch>0?'+':'')+price(ch)+' ('+pct(k.o?ch/k.o*100:0)+')'
+  return ev.pointer?'<div class="ohlc"><span>开=<b class="'+tone+'">'+price(k.o)+'</b></span><span>高=<b>'+price(k.h)+'</b></span><span>低=<b>'+price(k.l)+'</b></span><span>收=<b class="'+tone+'">'+price(k.c)+'</b></span><span>量=<b>'+unit(barVol(k))+'</b></span></div><div class="'+tone+'">'+move+'</div>':'<div class="'+tone+'">'+price(k.c)+' '+move+'　量 '+unit(barVol(k))+'</div>'
  }
- plot()
- if(!el.dataset.drag){el.dataset.drag='1';dragPlot(el,()=>90,v=>{const n=eventSeries()?.length||0;xp.offset=clamp((xp.offset||0)+v,0,Math.max(0,n-90));plot()},()=>{xp.offset=0;plot()})}
+ if(tip){
+  tip.hidden=false
+  if(ev.pointer){
+   const i=clamp(Math.floor(ev.pointer.x/dx),0,a.length-1),k=a[i],cx=(i+.5)*dx,cy=clamp(ev.pointer.y,0,h-25)
+   ctx.setLineDash([4,3]);ctx.strokeStyle='#7b889e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,h-24);ctx.moveTo(0,cy);ctx.lineTo(m,cy);ctx.stroke();ctx.setLineDash([])
+   const tag=(label,x,yy,width)=>{ctx.fillStyle='#34445d';ctx.fillRect(x,yy-10,width,20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(label,x+width/2,yy)}
+   tag(maTime(k.t),clamp(cx-57,0,m-114),h-11,114)
+   if(cy<=floor)tag(price(hi-(cy-16)/(floor-16)*(hi-lo)),m,Math.max(10,cy),axis-4)
+   tip.innerHTML=legend(k)
+  }else tip.innerHTML=legend(last(a))
+ }
+ if(!el.dataset.pan){el.dataset.pan='1';mountEventChart(el)}
+}
+function mountEventChart(el){
+ const points=new Map()
+ const point=e=>{const r=el.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+ const width=()=>el.clientWidth-(ev.view?.axis||78)
+ const zone=p=>p.x>=width()?'price':p.y>=el.clientHeight-25?'time':'plot'
+ const cursor={price:'ns-resize',time:'ew-resize',plot:'crosshair'}
+ let mode,origin,initial,span,center,moved=false,hold=null,touching=false,held=false
+ const clearHold=()=>{if(hold){clearTimeout(hold);hold=null}}
+ const slide=delta=>{
+  const n=eventChartSeries()?.length||0,count=Math.min(n,ev.count||90)
+  xp.offset=clamp((xp.offset||0)+delta,0,Math.max(0,n-count));eventPaint()
+ }
+ const zoom=size=>{
+  const n=eventChartSeries()?.length||0
+  ev.count=clamp(Math.round(size),20,Math.max(20,n));eventPaint()
+ }
+ function start(){
+  const [a,b]=points.values()
+  origin=a;initial=ev.count||90;mode=b?'pinch':zone(a)
+  if(b){span=Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));center=(a.x+b.x)/2}
+  el.style.cursor=cursor[mode]==='crosshair'?'grabbing':cursor[mode]||'grabbing'
+ }
+ el.onpointerdown=e=>{
+  if((e.pointerType!=='touch'&&e.button!==0)||!ev.view||points.size>=2)return
+  try{el.setPointerCapture(e.pointerId)}catch{}
+  points.set(e.pointerId,point(e));start()
+  moved=false;held=false;touching=e.pointerType==='touch';clearHold()
+  if(mode!=='plot')return
+  if(touching){
+   if(ev.inspect){ev.pointer=origin;eventPaint()}
+   else hold=setTimeout(()=>{
+    hold=null
+    if(!moved&&points.size===1&&mode==='plot'){ev.inspect=true;held=true;ev.pointer=origin;eventPaint()}
+   },280)
+  }else{ev.pointer=origin;eventPaint()}
+ }
+ el.onpointermove=e=>{
+  const pos=point(e),prev=points.get(e.pointerId)
+  if(!prev){
+   if(points.size||e.pointerType==='touch')return
+   el.style.cursor=cursor[zone(pos)]
+   ev.pointer=zone(pos)==='plot'?pos:null;eventPaint();return
+  }
+  points.set(e.pointerId,pos)
+  if(mode==='pinch'){
+   ev.pointer=null;ev.inspect=false;clearHold()
+   const [a,b]=points.values(),mid=(a.x+b.x)/2
+   zoom(initial*span/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)))
+   if(ev.view)slide(Math.round((mid-center)/ev.view.dx))
+   center=mid
+  }else if(mode==='time'){if(!ev.inspect)ev.pointer=null;clearHold();zoom(initial*Math.exp((origin.x-pos.x)/200));if(ev.inspect)eventPaint()}
+  else if(mode==='price'){
+   if(!ev.inspect)ev.pointer=null
+   clearHold()
+   const view=ev.view;if(!view)return
+   ev.scale={mid:(view.lo+view.hi)/2,range:clamp((view.hi-view.lo)*Math.exp((pos.y-prev.y)/150),view.auto/12,view.auto*15)}
+   eventPaint()
+  }else{
+   if(Math.hypot(pos.x-origin.x,pos.y-origin.y)>6)moved=true
+   if(touching&&ev.inspect){clearHold();ev.pointer=pos;eventPaint();return}
+   if(touching&&!moved)return
+   clearHold();ev.pointer=null;ev.inspect=false
+   if(ev.view)slide(Math.round((pos.x-prev.x)/ev.view.dx))
+  }
+ }
+ function end(e){
+  if(!points.delete(e.pointerId))return
+  clearHold()
+  if(points.size){start();return}
+  el.style.cursor=cursor[zone(point(e))]
+  if(touching&&mode==='plot'){
+   if(!moved){
+    ev.inspect=held?true:!ev.inspect
+    ev.pointer=ev.inspect?point(e):null
+    eventPaint()
+   }else if(ev.inspect){ev.pointer=point(e);eventPaint()}
+   else{ev.pointer=null;eventPaint()}
+   touching=false
+   return
+  }
+  touching=false
+  ev.pointer=ev.inspect?ev.pointer:e.type==='pointerup'&&e.pointerType==='mouse'&&mode==='plot'?point(e):null
+  eventPaint()
+ }
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=end
+ el.onpointerleave=()=>{if(!points.size&&!ev.inspect){ev.pointer=null;eventPaint()}}
+ el.ondblclick=e=>{
+  ev.inspect=false;ev.pointer=null
+  if(zone(point(e))==='price')ev.scale=null
+  else eventResetView()
+  eventPaint()
+ }
+ el.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(!ev.view||points.size)return
+  const pos=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1
+  if(!e.ctrlKey&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))){
+   ev.pointer=null;slide(Math.round(-(e.deltaX||e.deltaY)*unit/ev.view.dx));return
+  }
+  ev.pointer=zone(pos)==='plot'?pos:null
+  zoom((ev.count||90)*Math.exp(clamp(e.deltaY*unit*(e.ctrlKey?.01:.002),-.45,.45)))
+ },{passive:false})
 }
 
 // The chart owns its history. Its time cursor must never move the live signals.
-let pan,pointer
+let pan,pointer,inspect
 function panReset(){
  pointer=undefined
+ inspect=false
  pan={shift:0,scale:null,older:[],previous:[],to:0,count:240,pending:false,end:false,error:false}
 }
 panReset()
@@ -483,7 +655,8 @@ function mountPan(el){
  const zone=p=>p.x>=width()?'price':p.y>=el.clientHeight-25?'time':'plot'
  const cursor={price:'ns-resize',time:'ew-resize',plot:'crosshair'}
  const fraction=x=>clamp(x/width(),0,1)
- let mode,origin,initial,span,center,carry=0
+ let mode,origin,initial,span,center,carry=0,moved=false,hold=null,touching=false,held=false
+ const clearHold=()=>{if(hold){clearTimeout(hold);hold=null}}
  function start(){
   const [a,b]=points.values()
   origin=a;initial=pan.n;mode=b?'pinch':zone(a)
@@ -491,9 +664,18 @@ function mountPan(el){
   el.style.cursor=cursor[mode]==='crosshair'?'grabbing':cursor[mode]||'grabbing'
  }
  el.onpointerdown=e=>{
-  if(e.button!==0||!pan.n||points.size>=2)return
-  el.setPointerCapture(e.pointerId);points.set(e.pointerId,point(e));start()
-  if(mode==='plot')draw(pointer=origin)
+  if((e.pointerType!=='touch'&&e.button!==0)||!pan.n||points.size>=2)return
+  try{el.setPointerCapture(e.pointerId)}catch{}
+  points.set(e.pointerId,point(e));start()
+  moved=false;held=false;touching=e.pointerType==='touch';clearHold()
+  if(mode!=='plot')return
+  if(touching){
+   if(inspect)draw(pointer=origin)
+   else hold=setTimeout(()=>{
+    hold=null
+    if(!moved&&points.size===1&&mode==='plot'){inspect=true;held=true;draw(pointer=origin)}
+   },280)
+  }else draw(pointer=origin)
  }
  el.onpointermove=e=>{
   const pos=point(e),prev=points.get(e.pointerId)
@@ -502,18 +684,25 @@ function mountPan(el){
    el.style.cursor=cursor[zone(pos)]
    draw(pointer=zone(pos)==='plot'?pos:undefined);return
   }
-  points.set(e.pointerId,pos);pointer=undefined
+  points.set(e.pointerId,pos)
   if(mode==='pinch'){
+   pointer=undefined;inspect=false;clearHold()
    const [a,b]=points.values(),mid=(a.x+b.x)/2
    zoomPlot(initial*span/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),fraction(center))
    if(mid!==center)movePlot((mid-center)/pan.step)
    center=mid
-  }else if(mode==='time')zoomPlot(initial*Math.exp((pos.x-origin.x)/200),1)
+  }else if(mode==='time'){if(!inspect)pointer=undefined;clearHold();zoomPlot(initial*Math.exp((pos.x-origin.x)/200),1);if(inspect)draw()}
   else if(mode==='price'){
+   if(!inspect)pointer=undefined
+   clearHold()
    const {mid,range,auto}=pan.axis
    pan.scale={mid,range:clamp(range*Math.exp((pos.y-prev.y)/150),auto/12,auto*15)}
    draw()
   }else{
+   if(Math.hypot(pos.x-origin.x,pos.y-origin.y)>6)moved=true
+   if(touching&&inspect){clearHold();draw(pointer=pos);return}
+   if(touching&&!moved)return
+   clearHold();pointer=undefined;inspect=false
    const {mid,range,height}=pan.axis
    if(pan.scale||Math.abs(pos.y-origin.y)>6&&Math.abs(pos.y-origin.y)>Math.abs(pos.x-origin.x))
     pan.scale={mid:mid+(pos.y-prev.y)*range/height,range}
@@ -522,13 +711,25 @@ function mountPan(el){
  }
  function end(e){
   if(!points.delete(e.pointerId))return
+  clearHold()
   if(points.size){start();return}
   el.style.cursor=cursor[zone(point(e))]
-  draw(pointer=e.type==='pointerup'&&e.pointerType==='mouse'&&mode==='plot'?point(e):undefined)
+  if(touching&&mode==='plot'){
+   if(!moved){
+    inspect=held?true:!inspect
+    draw(pointer=inspect?point(e):undefined)
+   }else if(inspect)draw(pointer=point(e))
+   else{pointer=undefined;draw()}
+   touching=false
+   return
+  }
+  touching=false
+  draw(pointer=inspect?pointer:e.type==='pointerup'&&e.pointerType==='mouse'&&mode==='plot'?point(e):undefined)
  }
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=end
- el.onpointerleave=()=>{if(!points.size){pointer=undefined;draw()}}
+ el.onpointerleave=()=>{if(!points.size&&!inspect){pointer=undefined;draw()}}
  el.ondblclick=e=>{
+  inspect=false
   if(zone(point(e))==='price'){pan.scale=null;draw()}
   else panAct('now')
  }

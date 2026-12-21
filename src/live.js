@@ -138,13 +138,15 @@ async function switchStats(frame){
 }
 // A separate multiplexed channel keeps the watchlist alive through chart and asset changes.
 const quoteFeed={socket:null,retry:0,tries:0,watch:0,dirty:new Set(),paint:0,polling:new Set(),retryAt:[],seen:[],close:[]}
-const pairs=coins.map(c=>c+'USDT')
+let pairs=coins.map(c=>c+'USDT')
+function syncPairs(){pairs=coins.map(c=>c+'USDT')}
 function quotePacket(msg,stream,now=Date.now()){
  const i=pairs.indexOf(msg?.s)
  if(i<0||msg.e!=='24hrTicker'||stream!==msg.s.toLowerCase()+'@ticker')return
  const q={p:+msg.c,change:+msg.P,h:+msg.h,l:+msg.l,v:+msg.q,ts:+msg.E,close:+msg.C}
+ if(msg.v!=null&&msg.v!=='')q.vol=+msg.v
  if([msg.c,msg.P,msg.h,msg.l,msg.q,msg.E,msg.C].some(x=>x==null||x==='')||
-    !Object.values(q).every(Number.isFinite)||q.l<=0||q.h<q.p||q.l>q.p||q.v<0||
+    !Object.values(q).every(Number.isFinite)||q.l<=0||q.h<q.p||q.l>q.p||q.v<0||(q.vol!=null&&q.vol<0)||
     Math.abs(now-q.ts)>20000||Math.abs(now-q.close)>25000)return
  return {i,q}
 }
@@ -234,7 +236,8 @@ async function pollQuotes(force=false){
    const r=await market('/fapi/v1/ticker/24hr?symbol='+s)
    if(opts.demo||!force&&!wantsStream()||r.symbol!==s||Math.abs(Date.now()-r.closeTime)>60000)return
    const q={p:+r.lastPrice,change:+r.priceChangePercent,h:+r.highPrice,l:+r.lowPrice,v:+r.quoteVolume,ts:+r.closeTime,close:+r.closeTime}
-   if(Object.values(q).every(Number.isFinite)&&q.l>0&&q.h>=q.p&&q.l<=q.p&&q.v>=0)saveQuote(i,q)
+   if(r.volume!=null&&r.volume!=='')q.vol=+r.volume
+   if(Object.values(q).every(Number.isFinite)&&q.l>0&&q.h>=q.p&&q.l<=q.p&&q.v>=0&&(q.vol==null||q.vol>=0))saveQuote(i,q)
   }catch(e){
    if(/HTTP (403|418|429|451)/.test(e.message))quoteFeed.retryAt[i]=Date.now()+60000
   }finally{quoteFeed.polling.delete(i)}

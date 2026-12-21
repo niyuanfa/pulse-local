@@ -1,6 +1,8 @@
 // Short-horizon multi-asset research. All training labels must end before the forecast.
 const minute=60000,horizon=15*minute
-const forecasts=coins.map(()=>({bars:[],pos:[],oi:[],lastFetch:0,pending:false,snapshot:null,locked:false,invalid:''}))
+const blankForecast=()=>({bars:[],pos:[],oi:[],lastFetch:0,pending:false,snapshot:null,locked:false,invalid:''})
+const forecasts=coins.map(blankForecast)
+function ensureForecasts(){while(forecasts.length<coins.length)forecasts.push(blankForecast())}
 let btc=forecasts[0],newsAt=0
 const frac=(x,y)=>y?x/y:0
 const fmtBTC=x=>price(x)
@@ -134,6 +136,7 @@ function recalcBTC(force=false){
  btc.invalid=btc.snapshot?'':'有效历史样本不足，暂不提供点位。'
 }
 async function fetchBTC(force=false){
+ ensureForecasts();btc=forecasts[idx]
  const state=forecasts[idx],pair=symbol()
  if(opts.demo||document.hidden||state.pending||!data.live||!navigator.onLine)return
  const now=Date.now()

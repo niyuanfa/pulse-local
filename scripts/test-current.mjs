@@ -6,7 +6,7 @@ const paint=[],texts=[]
 const mock=new Proxy({fillRect(...args){paint.push(args)},fillText(label){texts.push(label)}},{get(o,k){return o[k]??(()=>{})}})
 const canvas={clientWidth:344,clientHeight:290,getContext(){return mock}}
 const tip={style:{}}
-const ctx={assert,paint,texts,canvas,tip,window:{devicePixelRatio:2},document:{addEventListener(){},querySelector(s){return s==='.plot canvas'?canvas:s==='.tip'?tip:{}}},ResizeObserver:class{}}
+const ctx={assert,paint,texts,canvas,tip,window:{devicePixelRatio:2},document:{addEventListener(){},querySelector(s){return s==='.plot canvas'?canvas:s==='.tip'||s==='.plot .tip'?tip:{}}},ResizeObserver:class{}}
 await vm.runInNewContext(pre+`
 ;(async()=>{
 const fixed=1800000000000
@@ -29,9 +29,12 @@ for(idx=0;idx<coins.length;idx++)for(tf of Object.keys(tfs)){
   assert.equal(paint.filter(v=>v[3]<0).length,240)
   assert(paint.flat().every(Number.isFinite))
   assert(texts.includes(price(k.c)))
+  assert(texts.some(t=>String(t).includes('成交量')))
  }
+ draw()
+ assert(tip.innerHTML.includes(price(k.c))&&!tip.innerHTML.includes('开='))
  draw({x:1,y:60})
- assert(tip.innerHTML.includes(maTime(data.ks[0].t)))
+ assert(tip.innerHTML.includes('开=')&&tip.innerHTML.includes(price(data.ks[0].o))&&tip.innerHTML.includes(price(data.ks[0].c)))
  const focus=.37
  const underCursor=()=>pan.last+(focus*(pan.n+1)-.6-pan.shift-pan.n+1)*plotStep()
  const original=underCursor()

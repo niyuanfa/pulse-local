@@ -7,11 +7,13 @@ import {page} from './assemble.mjs'
 const prelude=page.split('<script>')[1].split('for(let [a,b] of Object.entries({alerts:')[0]
 const ctx={assert,console,document:{addEventListener(){},querySelector(){return {}}},ResizeObserver:class{}}
 vm.runInNewContext(prelude+`
-assert.equal(coins.length,10)
+assert.equal(coins[0],'BTC');assert.equal(coins[1],'ETH');assert(coins.length>=10)
+assert.deepEqual(normalizeWatch(['HOMEUSDT','strk','BTC']),['BTC','ETH','HOME','STRK'])
 for(idx=0;idx<coins.length;idx++){
  data=fake();compute()
  assert(Number.isFinite(maTick()))
  assert(!perpPage().includes('NaN'));assert(!eventPage().includes('NaN'))
+ assert(eventPage().includes('data-evchart="1h"')&&eventPage().includes('class="tip"'))
  for(const d of [1,-1]){
   const plan=sizePlan(100,100-d*2,100+d*5,d,5,10000,.5,.005,.01)
   assert(plan.safe&&plan.loss<=50.0001&&plan.win>plan.loss)

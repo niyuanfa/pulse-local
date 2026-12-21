@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
-import {decode,eventAgent,messageText,stakeFor} from './event-agent.mjs'
+import {collectCases,decode,eventAgent,experienceOf,messageText,regimeOf,stakeFor} from './event-agent.mjs'
 
 function wrap(db){
   return {
@@ -41,6 +41,11 @@ assert.throws(()=>decode('{"direction":"WAIT"}'))
 assert.throws(()=>decode('无法回答'))
 assert.equal(decode('{"direction":"DOWN","reason":"回落"}').direction,'DOWN')
 assert.equal(messageText({content:[{type:'thinking',thinking:'x'},{type:'text',text:'{"direction":"UP","reason":"ok"}'}]}),'{"direction":"UP","reason":"ok"}')
+assert.equal(regimeOf([1,-0.4,-0.3,-0.2,0,0,0,0,0]),'trend')
+assert.equal(regimeOf([1,0.2,-0.3,-0.2,0,0,0,0,0]),'reversal')
+assert.equal(regimeOf([1,0.01,0.02,0,0,0,0,0,0]),'chop')
+assert.equal(collectCases([{start:1,x:[1,0,0,0,0,0,0,0,0],entry:1,close:2,stake:0},{start:1,x:[1,0,0,0,0,0,0,0,0],entry:1,close:2,stake:5}]).length,1)
+assert.equal(experienceOf([{start:1,x:[1,-0.4,-0.3,-0.2,0,0,0.1,0,0],entry:100,close:99,result:'win',direction:'DOWN'}],[1,-0.4,-0.3,-0.2,0,0,0.1,0,0],10).similar.down,1)
 assert.equal(stakeFor(100,.8,0,0),5)
 assert.equal(stakeFor(100,.8,4,5),5)
 assert.equal(stakeFor(4,.8,8,0),0)
@@ -54,6 +59,8 @@ assert.equal(requests[0].onlineUpScore,.5)
 assert(requests[0].candles.length>=16)
 const first=(await agent.status()).active
 assert.equal(first.start,origin+minute)
+assert.equal((await agent.status()).goal.latest[0].start,first.start)
+assert.equal((await agent.status()).goal.latest[0].stake,0)
 assert.equal(first.end,first.start+10*minute)
 assert.equal((await agent.status()).train.active?.direction,'UP')
 entries.add(first.start)
@@ -82,6 +89,8 @@ assert.equal((await agent.status()).history[0].stake,5)
 assert.equal((await agent.status()).history[0].pnl,4)
 assert((await agent.status()).history[0].review?.text)
 assert.equal((await agent.status()).cash,104)
+assert.equal((await agent.status()).goal.balance,10000)
+assert.equal((await agent.status()).goal.latest[0].closing,102)
 assert.equal((await agent.status()).pnl,4)
 assert.equal((await agent.status()).ev,.8)
 assert.equal((await agent.status()).stake,5)
@@ -141,9 +150,40 @@ assert.equal((await agent.status('BTCUSDT')).cash,100)
 assert.equal((await agent.status('BTCUSDT')).history.length,0)
 assert.equal((await agent.status('BTCUSDT')).enabled,true)
 assert((await agent.status('BTCUSDT')).journal.some(j=>j.kind==='reset'))
+agent=make()
+await agent.tick()
+assert(requests.at(-1).onlineUpScore!==.5)
+assert(requests.at(-1).experience?.n>=1)
+const kept=requests.length
+t+=2000
+await agent.tick()
+assert.equal(requests.length,kept)
 db.prepare('INSERT OR REPLACE INTO event_agent VALUES(1,?)').run(JSON.stringify({ledger:3,books:{BTCUSDT:{enabled:true,term:10,cash:100,weights:{},session:1,version:0},ETHUSDT:{enabled:false,term:10,cash:100,weights:{},session:1,version:0}}}))
 agent=make()
 await agent.tick()
 assert.equal((await agent.status()).active?.direction,'UP')
+let storm=0
+agent=make({ask:async()=>{storm++;return answer},market:async(pair,start)=>{
+ if(start)return [{t:start,o:100}]
+ const boundary=Math.floor(t/minute)*minute
+ return Array.from({length:62},(_,i)=>({t:boundary-(61-i)*minute,c:200-i,o:200-i,h:201-i,l:199-i}))
+}})
+await agent.control({reset:true,pair:'BTCUSDT'})
+await agent.control({enabled:false,pair:'ETHUSDT'})
+await agent.tick()
+assert.equal(storm,1)
+assert(!(await agent.status()).active)
+assert((await agent.status()).train.active)
+for(let i=0;i<5;i++){t+=2000;await agent.tick()}
+assert.equal(storm,1)
+let limited=0
+agent=make({ask:async()=>{limited++;throw Error('RPM limit exceeded')}})
+await agent.control({reset:true,pair:'BTCUSDT'})
+t+=60000
+await agent.tick()
+assert.equal((await agent.status()).error,'RPM limit exceeded')
+assert((await agent.status()).retry>=t+60000)
+await agent.tick()
+assert.equal(limited,1)
 db.close()
 console.log('事件模拟：自动训练、单笔互斥、定时补价、重启恢复、胜负持平、学习隔离、暂停及模型失败通过')

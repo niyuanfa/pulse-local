@@ -1,0 +1,5 @@
+{
+  "name": "pulse-binance-relay",
+  "private": true,
+  "type": "module"
+}

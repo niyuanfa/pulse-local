@@ -1,6 +1,20 @@
 // Only OHLC snapshots enter the simulator. There is no exchange account, order or signing API.
 const paperCoins='BTC ETH SOL BNB XRP DOGE ADA LINK AVAX SUI'.split(' ').map(s=>s+'USDT')
 const paperTicks=[.1,.01,.01,.01,.0001,.00001,.0001,.001,.001,.0001]
+function paperId(symbol){
+ const i=paperCoins.indexOf(symbol)
+ if(i>=0)return i+1
+ if(!/^[A-Z0-9]{2,20}USDT$/.test(symbol||''))return 0
+ let h=2166136261
+ for(let n=0;n<symbol.length;n++)h=Math.imul(h^symbol.charCodeAt(n),16777619)
+ return 1000+(h>>>0)%800000
+}
+function paperTickOf(asset,px){
+ const i=paperCoins.indexOf(asset)
+ if(i>=0)return paperTicks[i]
+ const p=Math.abs(px)||1
+ return p>=1000?.1:p>=100?.01:p>=1?.0001:p>=.1?.00001:1e-6
+}
 function marginInfo(px,d,lev,mm=.005){
  return {liquidation:Math.max(0,px*(1-d/lev)/(1-d*mm)),unit:px/lev}
 }
@@ -178,7 +192,7 @@ function paperRun(state,history=false){
  const start=history?bars[bars.length-360].t:state.start
  const at=history?last(bars).end:state.asOf
  const marks=history?{}:state.marks
- const asset=state.symbol||'BTCUSDT',tick=paperTicks[paperCoins.indexOf(asset)]
+ const asset=state.symbol||'BTCUSDT',tick=paperTickOf(asset,last(bars)?.c)
  const lev=state.levs?.at(-1)?.[1]||3
  const ctx={levs:history?[[0,lev]]:state.levs,mm:asset==='BTCUSDT'||asset==='ETHUSDT'?.005:.01,markBars:Object.fromEntries((state.markBars||[]).map(b=>[b.t,b])),rates:state.rates||[]}
  const m=maReplay(maSeries(bars),maReference(state.daily.slice(0,-1)),{...paperParams,paperStart:start,marks},tick)

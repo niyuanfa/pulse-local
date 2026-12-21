@@ -2,7 +2,7 @@ async function paperAPI(request,env,url){
  const db=env?.DB
  if(!db)return response({error:'NO_STORE'},503)
  const path=url.pathname
- const symbol=url.searchParams.get('symbol')||'BTCUSDT',id=paperCoins.indexOf(symbol)+1
+ const symbol=url.searchParams.get('symbol')||'BTCUSDT',id=paperId(symbol)
  if(!id)return response({},404)
  const select=()=>db.prepare('SELECT rev, snapshot FROM paper_session WHERE id=?').bind(id).first()
  const prev=await select()

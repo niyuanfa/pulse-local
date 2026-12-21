@@ -52,8 +52,11 @@ try{
     assert(html.includes('Pulse 本地版')&&html.includes('回到最新')&&html.includes('本地模拟'))
     assert.equal((await fetch(url+read,{headers:{cookie}})).status,404)
     assert.equal((await fetch(url+'/data/pulse.sqlite',{headers:{cookie}})).status,404)
+    const audit=url+'/api/events/goal'
+    assert.equal((await fetch(audit)).status,401)
     const api=url+'/api/events/agent'
     assert.equal((await (await fetch(api,{headers:{cookie}})).json()).enabled,true)
+    assert.equal((await (await fetch(audit,{headers:{cookie}})).json()).initial,10000)
     const change=(origin,body)=>fetch(api,{method:'POST',headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify(body)})
     assert.equal((await change('https://example.org',{enabled:true})).status,403)
     assert.equal((await change(url,{enabled:true,pair:'BTCUSDT',term:3})).status,400)

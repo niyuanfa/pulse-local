@@ -20,7 +20,8 @@ for(idx=0;idx<coins.length;idx++){
   const rows=data.ks.map(k=>[k.t+delta,k.o,k.h,k.l,k.c,0,k.end+delta,k.v,0,0,k.b])
   rows.pop()
   assert.throws(()=>parseK(rows.slice(0,-1),duration()))
-  assert.equal(parseK(rows.concat([[last(rows)[0]+duration(),4,6,3,5,0,last(rows)[6]+duration(),120,0,0,50]]),duration()).length,240)
+  assert.equal(parseK(rows.concat([[last(rows)[0]+duration(),4,6,3,5,7,last(rows)[6]+duration(),120,0,0,50]]),duration()).length,240)
+  assert.equal(last(parseK(rows.concat([[last(rows)[0]+duration(),4,6,3,5,7,last(rows)[6]+duration(),120,0,0,50]]),duration())).vol,7)
   for(let f of [radar,pricePanel,signalPage,moneyPage,newsPage])assert(!f().includes('NaN'))
  }
 }

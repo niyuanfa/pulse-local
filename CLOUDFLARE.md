@@ -71,6 +71,20 @@ npx wrangler secret put PULSE_MODEL
 
 不写时，默认模型是 `XingChenAGI/Xing4.1-Preview`。预测请求发到 `https://api.siliconflow.cn/v1/messages`。
 
+币安会拒绝 Cloudflare 出口访问指数 K 线，线上必须再配一个非 Cloudflare 中继。`relay` 目录部署到 Vercel 香港节点，只转发 BTC/ETH 的 1 分钟指数 K 线，并用 `PROXY_SECRET` 校验请求。然后写入：
+
+```sh
+npx wrangler secret put BINANCE_PROXY
+npx wrangler secret put BINANCE_PROXY_SECRET
+```
+
+| 名称 | 填什么 |
+| --- | --- |
+| `BINANCE_PROXY` | 中继地址，例如 `https://pulse-binance-relay.vercel.app` |
+| `BINANCE_PROXY_SECRET` | 与 Vercel 环境变量 `PROXY_SECRET` 相同的随机串 |
+
+本地 `npm start` 不需要这两个值，继续直连币安。
+
 本地开发如果用 `wrangler dev`，同样的值写在 `.dev.vars`，这个文件已被 Git 忽略。
 
 ## 5. 构建并部署
@@ -107,3 +121,5 @@ npx wrangler deploy
 - Workers Free 的 CPU 时限较紧。模拟账本回测更适合 Paid。
 - 事件合约里 BTC 和 ETH 各有独立的 100 USDT，每单最少 5 USDT，只记在 D1，不会向币安下真实订单。
 - 10 分钟支付率 80% 时，即使全胜，单笔净 EV 上限也只有 +80%。页面上的 EV 只按真实结算计算。
+
+目标账本新增 `drizzle/0005_goal.sql`，仅创建独立表和索引。首次上线后核对事件合约页与登录后的 `/api/events/goal`。每个币种的新一轮预测才会产生新记录。检查记录的 recorded 早于 start，未结算记录的 pnl 为空。Cloudflare Cron 负责训练和结算，关闭浏览器无需暂停。

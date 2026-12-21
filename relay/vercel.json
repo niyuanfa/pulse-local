@@ -1,0 +1,4 @@
+{
+  "regions": ["hkg1"],
+  "rewrites": [{ "source": "/fapi/v1/indexPriceKlines", "destination": "/api" }]
+}

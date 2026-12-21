@@ -14,7 +14,15 @@ header nav button{white-space:nowrap;flex-shrink:0;font-size:14px}
 .xPair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
 .xPair .xGrid{grid-template-columns:repeat(4,1fr)}.xPair .xGrid b{font-size:16px}.xNews{display:block;color:var(--ink);text-decoration:none;font-size:14px;padding:9px 0;line-height:1.6;border-bottom:1px solid var(--border)}.xNews:hover{color:var(--blue)}
 .xDesk .hint{margin-top:10px}.xForm{display:grid;gap:15px;margin:20px 0}.xForm label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}.xForm input{border:1px solid #d7deeb;border-radius:7px;font-size:16px;padding:10px;width:48%}
-#evPlot{display:block;width:100%;height:280px;margin-top:10px}.plot canvas,.maPlot canvas,#evPlot,.pChart{touch-action:pan-y;cursor:crosshair}
+.evPlot{position:relative;margin-top:10px}
+#evPlot{display:block;width:100%;height:320px}.plot canvas,.maPlot canvas,.pChart{touch-action:pan-y;cursor:crosshair}
+#evPlot{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.eventChart .times{margin-top:10px}
+.eventChart .evPlot .tip{position:absolute;left:4px;right:auto;top:2px;padding:2px 5px;min-width:0;max-width:calc(100% - 86px);background:#fffffff0;border:0;box-shadow:none;border-radius:4px;font:12px/1.35 Arial;color:#5c6b82;pointer-events:none;z-index:2}
+.eventChart .evPlot .tip .ohlc{display:grid;grid-template-columns:max-content max-content;gap:0 14px}
+.eventChart .evPlot .tip b{font-weight:550;color:var(--ink)}
+.eventChart .evPlot .tip .up,.eventChart .evPlot .tip .up b{color:var(--up)}
+.eventChart .evPlot .tip .down,.eventChart .evPlot .tip .down b{color:var(--down)}
 .eventChart h2{font-size:18px}.eventChart strong{font:650 22px Arial;letter-spacing:-.4px}
 .eventMarks{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
 .eventMarks .live{color:#0bb48a}.eventMarks .entry{color:#687997}
@@ -70,3 +78,18 @@ header nav button{white-space:nowrap;flex-shrink:0;font-size:14px}
 .settleGrid small{display:block;color:var(--sub);font-size:12px}
 .settleGrid b{display:block;margin-top:2px;overflow-wrap:anywhere}
 @media(max-width:700px){.settleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.settlePay{font-size:14px}}
+.goalPanel{min-width:0;font-variant-numeric:tabular-nums}
+.goalTop,.goalBody{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.goalTop h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.goalTop>b{font-size:13px;color:#355bcc}
+.goalBody{padding:16px 0}
+.goalAmount{font-size:19px;color:var(--sub)}
+.goalAmount strong{font-size:34px;letter-spacing:-1px;color:var(--ink)}
+.goalBody progress{display:block;width:100%;height:6px;accent-color:#315ff5;margin:4px 0 7px}
+.goalStats,.goalRows{display:grid;gap:12px 28px}
+.goalStats{grid-template-columns:repeat(3,1fr);color:var(--sub);font-size:13px}
+.goalStats b{display:block;font-size:17px;color:var(--ink)}
+.goalRows{grid-template-columns:1fr 1fr;margin-bottom:12px;border-block:1px solid var(--border);padding:12px 0}
+.goalRows b{margin-right:12px}.goalRows small{display:block;margin-top:4px}
+.goalPanel .tablewrap{overflow:auto;margin-bottom:12px}
+@media(max-width:760px){.goalRows{grid-template-columns:1fr}.goalStats{gap:9px;width:100%}.goalStats b{font-size:14px}.goalAmount strong{font-size:28px}.goalAmount{font-size:16px}.goalTop{gap:6px}}

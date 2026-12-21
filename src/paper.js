@@ -89,7 +89,7 @@ function paperDraw(){
     line(start,py,to,py,c,1.25,[5,3])
     if(j)line(start,y(phases[j-1][key]),start,py,c,1,[3,2])
    })
-   line(right,y(price),right+7,target,c);ctx.fillStyle=c;ctx.fillRect(right+7,target-9,96,18);label(name+' '+fm(price,[2,2,2,2,4,5,4,3,3,4][idx]),right+54,target+4,'white','center')
+   line(right,y(price),right+7,target,c);ctx.fillStyle=c;ctx.fillRect(right+7,target-9,96,18);label(name+' '+price(price),right+54,target+4,'white','center')
   })
  }
  for(const e of fills){
