@@ -1,0 +1,1 @@
+CREATE TABLE paper_session (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, snapshot TEXT NOT NULL);

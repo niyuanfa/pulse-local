@@ -1,0 +1,12 @@
+.btcPanel{margin-bottom:16px;padding:16px 21px;background:linear-gradient(115deg,#f5f8ff,#fff 32%);border-color:#d6e0fc}
+.btcScope{color:#465c82;font-size:14px;border-left:1px solid #d6def2;padding-left:12px;margin-left:3px;font-weight:550}
+.btcControls{gap:16px}.btcControls small{font-size:13px}
+.btcCore{display:grid;grid-template-columns:1fr 1.62fr 1.12fr;gap:22px;margin:13px 0;align-items:center}
+.btcView{min-width:0}.btcTarget{margin:3px 0;gap:7px}.btcTarget strong{font:650 28px/1.3 Arial;letter-spacing:-.6px}
+.btcLevels{border-inline:1px solid var(--border);padding:0 22px}
+.levels{display:grid;grid-template-columns:.95fr 1fr 1fr 1fr;gap:7px;text-align:right;margin:0 0 8px;align-items:center}.levels span{font-size:13px}.levels :first-child{text-align:left}.levels b{font-size:16px;font-family:Arial,sans-serif}.levels b:first-child{font-size:14px;font-weight:550}
+.btcInputs{display:grid;gap:5px}.btcFactor,.btcFoot{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--sub);gap:6px}
+.btcFactor b{font-size:14px;font-weight:550}.btcFoot{border-top:1px solid var(--border);padding-top:10px;font-size:12px}.btcFoot>span:last-child{white-space:nowrap}
+@media(max-width:1190px){.btcPanel{margin-bottom:12px;padding:14px 16px}.btcCore{gap:12px;grid-template-columns:1.04fr 1.55fr 1fr}.btcLevels{padding:0 13px}.btcFactor,.btcFactor b,.btcCore .hint{font-size:12px}.levels b{font-size:14px}}
+@media(max-width:980px){.btcCore{grid-template-columns:1fr 1.5fr}.btcLevels{border-right:0;padding-right:0}.btcInputs{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px 24px}}
+@media(max-width:760px){.btcPanel{padding:14px 13px}.btcCore{display:flex;flex-direction:column;align-items:stretch;margin:12px 0;gap:10px}.btcScope{font-size:12px;padding-left:7px;margin-left:0}.btcControls{width:100%;justify-content:space-between;gap:4px}.btcControls small{font-size:12px}.btcControls .pill,.btcControls .linky{font-size:12px}.btcLevels{border:0;padding:10px 0 0;border-top:1px solid var(--border)}.levels b,.levels b:first-child{font-size:13px}.levels{gap:4px;margin-bottom:5px}.btcFoot>span:last-child{display:none}.btcInputs{gap:8px 12px}.btcFactor{flex-direction:column;align-items:flex-start;gap:1px}.btcInputs{background:#f6f8fc;border-radius:7px;padding:8px 11px}.btcCore .hint{font-size:13px}.btcFoot{padding-top:7px}.btcTarget strong{font-size:24px}.btcTop>.row:first-child{gap:6px}}

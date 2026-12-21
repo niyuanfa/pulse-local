@@ -1,0 +1,15 @@
+{
+  "name": "pulse-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/local.mjs",
+    "dev": "node scripts/local.mjs",
+    "test": "node scripts/check.mjs",
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

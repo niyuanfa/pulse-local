@@ -1,0 +1,34 @@
+@media(min-width:781px){#strip{display:flex;overflow:auto;scrollbar-width:thin;scrollbar-color:#c8d3e6 transparent;scroll-snap-type:x proximity;padding-bottom:10px;margin-bottom:10px}#strip .coin{flex:0 0 max(178px,calc((100% - 56px)/5));scroll-snap-align:start}}
+.altCoin{display:inline-grid;place-items:center;border-radius:50%;font:bold 14px Arial;color:white;flex-shrink:0}
+header nav{gap:clamp(13px,1.35vw,24px);margin-left:25px;overflow-x:auto;scrollbar-width:none}
+header nav button{white-space:nowrap;flex-shrink:0;font-size:14px}
+@media(max-width:1300px){header nav .ico{display:none}}
+@media(max-width:990px){header nav{margin-left:0}}
+.quickDesk,.xCoins,.pLev,.xTerm{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.quickDesk{gap:20px;padding:5px 3px 15px;font-size:14px}.quickDesk .linky{font-size:14px}
+.xCoins{gap:6px;margin-bottom:16px}.xCoins button{font-size:13px;padding:6px 10px;border-radius:6px;background:var(--soft);color:#49617e}
+.xCoins button.chosen{background:var(--blue);color:white}
+.xDesk .between,.xTerm{gap:12px}.xLead{background:linear-gradient(114deg,#fff 64%,#f5f8ff)}
+.xDesk .stack{min-width:0}.pLev,.xTerm{margin-top:14px;font-size:14px}.xGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 9px;margin:19px 0}
+.xGrid b,.xGrid small{display:block}.xGrid small{color:var(--sub);font-size:13px}.xGrid b{font-size:clamp(16px,1.4vw,22px);margin:7px 0;line-height:1.24;font-variant-numeric:tabular-nums}
+.xPair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.xPair .xGrid{grid-template-columns:repeat(4,1fr)}.xPair .xGrid b{font-size:16px}.xNews{display:block;color:var(--ink);text-decoration:none;font-size:14px;padding:9px 0;line-height:1.6;border-bottom:1px solid var(--border)}.xNews:hover{color:var(--blue)}
+.xDesk .hint{margin-top:10px}.xForm{display:grid;gap:15px;margin:20px 0}.xForm label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}.xForm input{border:1px solid #d7deeb;border-radius:7px;font-size:16px;padding:10px;width:48%}
+#evPlot{display:block;width:100%;height:208px;margin-top:10px}.plot canvas,.maPlot canvas,#evPlot,.pChart{touch-action:pan-y;cursor:crosshair}
+.xDesk summary{cursor:pointer;color:var(--blue);font-size:14px}
+@media(max-width:960px){.xPair{grid-template-columns:1fr}}
+@media(max-width:670px){.xGrid,.xPair .xGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.quickDesk{gap:13px}.quickDesk>b{display:none}.xGrid small{font-size:12px}.xDesk h2{font-size:16px}.xDesk .panel{padding:15px}.xCoins{flex-wrap:nowrap;overflow:auto}header nav{gap:11px}}
+
+.pricecard{container-type:inline-size}
+#barClock{margin-left:auto;color:var(--sub);font-variant-numeric:tabular-nums}
+.panTools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)}
+#panRange{margin-right:auto;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.panTools button{background:var(--soft);border-radius:6px;padding:5px 10px;min-width:32px;min-height:32px;color:#49617e;font-size:14px;touch-action:manipulation}
+.panTools button:hover,.panTools button:last-child{color:var(--blue);background:#eef4ff}
+.panTools button:disabled{opacity:.5;cursor:default}
+@container(max-width:630px){
+ #panRange{width:100%;font-size:12px}
+ .panTools{justify-content:space-between;gap:5px}
+ .panTools button{padding:5px 7px;min-height:36px}
+ #barClock{display:none}
+}

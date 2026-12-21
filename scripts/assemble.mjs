@@ -1,0 +1,11 @@
+import fs from 'node:fs'
+export const page=fs.readFileSync('src/index.html','utf8')
+  .replace('/* BTC_CSS */',()=>fs.readFileSync('src/btc.css','utf8'))
+  .replace('/* BTC_MODEL */',()=>fs.readFileSync('src/btc.js','utf8'))
+  .replace('/* DUAL_CSS */',()=>fs.readFileSync('src/dual.css','utf8'))
+  .replace('/* DUAL_MODEL */',()=>fs.readFileSync('src/dual.js','utf8'))
+  .replace('/* PAPER_CSS */',()=>fs.readFileSync('src/paper.css','utf8'))
+  .replace('/* PAPER_MODEL */',()=>fs.readFileSync('src/paper.js','utf8'))
+  .replace('/* DESK_CSS */',()=>fs.readFileSync('src/desk.css','utf8'))
+  .replace('/* DESK_MODEL */',()=>fs.readFileSync('src/desk.js','utf8'))
+  .replace('/* LIVE_DATA */',()=>fs.readFileSync('src/live.js','utf8'))
