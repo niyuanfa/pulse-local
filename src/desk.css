@@ -32,3 +32,14 @@ header nav button{white-space:nowrap;flex-shrink:0;font-size:14px}
  .panTools button{padding:5px 7px;min-height:36px}
  #barClock{display:none}
 }
+
+.pricecard .plot canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+#trialAgent{min-width:0;border-color:#cedcfb;font-variant-numeric:tabular-nums}
+#trialAgent .trialClock{color:#315ff5}
+#trialAgent .planEffects{margin:15px 0;gap:8px 22px}
+#trialAgent .tablewrap{max-height:245px;margin:12px 0;overflow:auto}
+.trialOrder{display:grid;grid-template-columns:.65fr 1fr 1fr 1fr;gap:14px;padding:16px 0 4px}
+.trialOrder strong{display:block;font-size:17px;overflow-wrap:anywhere}
+@media(max-width:850px){.trialOrder{grid-template-columns:repeat(2,minmax(0,1fr))}.trialOrder strong{font-size:14px}}
+#trialAgent progress{display:block;margin:10px 0 14px;width:100%;height:5px;accent-color:#315ff5}

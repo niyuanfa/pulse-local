@@ -10,3 +10,11 @@
 @media(max-width:1190px){.btcPanel{margin-bottom:12px;padding:14px 16px}.btcCore{gap:12px;grid-template-columns:1.04fr 1.55fr 1fr}.btcLevels{padding:0 13px}.btcFactor,.btcFactor b,.btcCore .hint{font-size:12px}.levels b{font-size:14px}}
 @media(max-width:980px){.btcCore{grid-template-columns:1fr 1.5fr}.btcLevels{border-right:0;padding-right:0}.btcInputs{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px 24px}}
 @media(max-width:760px){.btcPanel{padding:14px 13px}.btcCore{display:flex;flex-direction:column;align-items:stretch;margin:12px 0;gap:10px}.btcScope{font-size:12px;padding-left:7px;margin-left:0}.btcControls{width:100%;justify-content:space-between;gap:4px}.btcControls small{font-size:12px}.btcControls .pill,.btcControls .linky{font-size:12px}.btcLevels{border:0;padding:10px 0 0;border-top:1px solid var(--border)}.levels b,.levels b:first-child{font-size:13px}.levels{gap:4px;margin-bottom:5px}.btcFoot>span:last-child{display:none}.btcInputs{gap:8px 12px}.btcFactor{flex-direction:column;align-items:flex-start;gap:1px}.btcInputs{background:#f6f8fc;border-radius:7px;padding:8px 11px}.btcCore .hint{font-size:13px}.btcFoot{padding-top:7px}.btcTarget strong{font-size:24px}.btcTop>.row:first-child{gap:6px}}
+
+.planBasis{background:#f2f6ff;border-left:3px solid #4169ef;padding:10px 14px;margin:12px 0;border-radius:0 8px 8px 0;color:#374b71;font-size:13px;line-height:1.65}
+.planEffects{display:flex;gap:5px 22px;flex-wrap:wrap;margin:5px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.planEffects span{white-space:nowrap}.planEffects b{margin-left:4px}
+.paperBrief{display:grid;grid-template-columns:1fr 1fr;gap:20px;background:linear-gradient(115deg,#f5f8ff,#fff 55%)}
+.paperBrief>div+div{border-left:1px solid var(--border);padding-left:20px}
+.paperBrief h2{flex-wrap:wrap;font-size:16px;margin-bottom:9px}
+@media(max-width:900px){.paperBrief{grid-template-columns:1fr;gap:12px}.paperBrief>div+div{border-left:none;border-top:1px solid var(--border);padding:12px 0 0}.planEffects{column-gap:12px}}

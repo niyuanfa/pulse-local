@@ -1,3 +1,4 @@
+import { eventAgent } from './event-agent.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -31,6 +32,8 @@ const env = { DB: {
   }
 } }
 
+const agent=eventAgent(db)
+let agentTimer
 const server = createServer(async (req,res) => {
   function fail(code, message) {
     res.writeHead(code, {'content-type':'text/plain; charset=utf-8'})
@@ -47,7 +50,7 @@ const server = createServer(async (req,res) => {
     if (!['GET','POST','HEAD'].includes(req.method)) return fail(405,'不支持此请求')
     let body
     if (req.method==='POST') {
-      if(url.pathname!=='/api/paper/sync') return fail(404,'接口不存在')
+      if(!['/api/paper/sync','/api/events/agent'].includes(url.pathname)) return fail(404,'接口不存在')
       const parts=[]
       let size=0
       for await (const chunk of req) {
@@ -56,6 +59,15 @@ const server = createServer(async (req,res) => {
         parts.push(chunk)
       }
       body=Buffer.concat(parts)
+    }
+    if(url.pathname==='/api/events/agent'){
+      if(req.method==='POST'){
+        if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return fail(403,'仅允许本地页面控制')
+        try{agent.control(JSON.parse(body.toString()))}catch(e){return fail(400,e.message)}
+        void agent.tick()
+      }
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'})
+      return res.end(JSON.stringify(agent.status()))
     }
     const request = new Request(url, {method:req.method==='HEAD'?'GET':req.method, headers:req.headers, body})
     const response = await worker.fetch(request,env)
@@ -81,7 +93,9 @@ server.once('error', error=>{
   process.exitCode=1
 })
 server.listen(port,'127.0.0.1',()=>{
+  agentTimer=setInterval(()=>agent.tick(),2000)
+  void agent.tick()
   console.log('Pulse 本地版  http://127.0.0.1:'+server.address().port)
   console.log('模拟账本  '+file+'\n按 Ctrl+C 结束')
 })
-for (const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>server.close(()=>db.close()))
+for (const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>{clearInterval(agentTimer);server.close(()=>process.exit(0))})

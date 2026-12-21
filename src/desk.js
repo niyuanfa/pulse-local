@@ -30,6 +30,7 @@ function deskOpen(force=false){
  deskLoad(true);window.scrollTo(0,0)
 }
 function deskAction(k){
+ if(k==='trial'){pollTrials(true);return}
  if(k==='refresh'){deskLoad(true);loadNews();refresh();return}
  if(k==='risk')return modal('风险与逐仓杠杆','<p class="hint">参数保存在本机，只影响永续策略测算。模拟交易页单独设置各币种杠杆。</p><div class="xForm">'+xField('模拟权益 USDT','cash',xp.cash)+xField('风险预算 %','risk',xp.risk)+xField('杠杆倍数','lev',xp.leverage)+'</div><button class="primary" data-desk="save">应用参数</button>')
  if(k==='save'){
@@ -69,13 +70,13 @@ async function deskLoad(force=false){
 }
 function deskPaint(){
  if(tab===6&&$('#xBody')){$('#xBody').innerHTML=perpBody();draw()}
- if(tab===7&&$('#xEvent')){$('#xEvent').innerHTML=eventBody();eventPaint()}
+ if(tab===7&&$('#xEvent')){const control=$('[data-desk="trial"]');if(control&&trialState&&!trialState.enabled&&!trialState.active)control.textContent='启动 '+coins[idx]+' · '+trialTerm(xp.term);$('#xEvent').innerHTML=eventBody();eventPaint()}
 }
 function xNews(){
  const names=['比特币','以太','索拉纳','币安币','瑞波','狗狗币','卡尔达诺','预言机','雪崩','隋']
  const re=new RegExp('(^|[^a-z])'+coins[idx]+'(?![a-z])|'+names[idx]+'|美联储|美国非农|通胀|FOMC|CPI|加密市场|加密货币|利率决议','i')
  const rows=newsLive?news.filter(n=>!n.demo&&Date.now()-n.ts<6*36e5&&re.test(n.title)):[]
- const ok=newsLive&&Date.now()-btc.newsAt<600000&&news.some(n=>Date.now()-n.ts<6*36e5)
+ const ok=newsLive&&Date.now()-newsAt<600000&&news.some(n=>Date.now()-n.ts<6*36e5)
  return {ok,rows,d:ok&&rows.length?avg(rows.map(n=>analyze(n.title).d)):0,shock:rows.some(n=>Date.now()-n.ts<1800000&&/被盗|攻击|暂停交易|非农|CPI|利率决议|紧急|破产/i.test(n.title))}
 }
 function xFactors(){
@@ -227,7 +228,7 @@ async function chooseTerm(term){
  }catch{if(id===termChoice&&tab===7&&seq===serial)toast('指数数据暂缺，保留原期限')}
 }
 function eventPage(){
- return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
+ return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section><section class="panel" id="trialAgent">'+trialMarkup()+'</section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
 }
 function eventBody(){
  const f=xFactors(),s=xp.asset===symbol()&&!opts.demo?xp.sample:null
@@ -277,7 +278,7 @@ function eventPaint(){
 let pan,pointer
 function panReset(){
  pointer=undefined
- pan={older:[],previous:[],to:0,count:240,pending:false,end:false,error:false}
+ pan={shift:0,scale:null,older:[],previous:[],to:0,count:240,pending:false,end:false,error:false}
 }
 panReset()
 function chartBars(){
@@ -309,7 +310,8 @@ function panWindow(w){
  const tag=$('#panRange'),left=$('[data-pan="left"]')
  if(tag){
   const fmt=t=>plotFrame()==='1d'?maTime(t).slice(0,10):time(t,true)
-  tag.textContent=n+' 根 · '+fmt(a[0].t)+' – '+fmt(pan.last)+(pan.error?' · 获取失败，可重试':pan.end&&end===n?' · 已到最早':'')
+  const first=Math.max(0,Math.ceil(-pan.shift-.6))
+  tag.textContent=(n-first)+' 根 · '+fmt(a[first].t)+' – '+fmt(pan.last)+(pan.error?' · 获取失败，可重试':pan.end&&end===n?' · 已到最早':'')
  }
  if(left)left.disabled=end===n&&(pan.end||opts.demo)
  barClock()
@@ -339,7 +341,9 @@ async function panEarlier(){
     const bars=chartBars()
     p.to=Math.max(p.target,bars[p.n-1].t)
    }
-   p.target=0;draw()
+   const zoom=p.zoomRequest
+   p.zoomRequest=null;p.target=0;draw()
+   if(zoom&&!p.error)zoomPlot(Math.min(zoom.size,chartBars().length),zoom.anchor)
   }
  }
 }
@@ -358,18 +362,106 @@ function panScroll(delta){
  draw()
 }
 function panAct(v){
- if(v==='left')return panScroll(Math.ceil(pan.n*.65))
+ pan.zoomRequest=null
+ if(v==='left'){pan.shift=0;return panScroll(Math.ceil(pan.n*.65))}
  pointer=undefined;pan.target=0
- if(v==='now'||v==='all'){pan.to=0;pan.count=v==='all'?0:240;pan.error=false}
- else pan.count=clamp(Math.round(pan.n*(v==='in'?.7:1/.7)),12,chartBars().length)
+ if(v==='now'||v==='all'){pan.shift=0;pan.scale=null;pan.to=0;pan.count=v==='all'?0:240;pan.error=false}
+ else return zoomPlot(pan.n*(v==='in'?.7:1/.7),1)
+ draw()
+}
+// Fractional candles keep slow trackpad movements smooth. Negative offsets leave space after the latest bar.
+function movePlot(delta){
+ pan.zoomRequest=null
+ const n=pan.n,current=pan.to?(last(chartState().ks).t-pan.to)/plotStep():0
+ const offset=current+pan.shift
+ const goal=clamp(offset+delta,-n*.65,chartBars().length-n+240)
+ const whole=Math.max(0,Math.floor(goal))
+ pan.shift=goal-whole
+ if(whole!==current)panScroll(whole-current)
+ else draw()
+}
+function zoomPlot(size,anchor){
+ const bars=chartBars(),p=pan,n=p.n
+ const next=clamp(Math.round(size),12,bars.length)
+ p.zoomRequest=null
+ if(Math.round(size)>bars.length&&!p.end&&data.live&&!opts.demo){
+  p.zoomRequest={size:Math.min(Math.round(size),bars.length+240),anchor}
+  panEarlier()
+ }
+ if(next===n)return
+ // Keep the same timestamp under the cursor as candle spacing changes.
+ const latest=last(bars).t
+ const offset=(latest-p.last)/plotStep()+p.shift+(n-next)*(1-anchor)
+ const goal=clamp(offset,-next*.65,bars.length-next),whole=Math.max(0,Math.floor(goal))
+ p.shift=goal-whole;p.count=next;p.target=0;p.to=whole?latest-whole*plotStep():0
  draw()
 }
 function mountPan(el){
- dragPlot(el,()=>pan.n||240,panScroll,()=>panAct('now'))
- el.onpointermove=e=>{if(!e.buttons)draw(pointer={x:e.offsetX,y:e.offsetY})}
- el.onpointerleave=()=>{pointer=undefined;draw()}
- el.onwheel=e=>{
-  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){e.preventDefault();panScroll(-Math.round(e.deltaX/pan.step))}
-  else if(e.ctrlKey||e.altKey){e.preventDefault();panAct(e.deltaY<0?'in':'out')}
+ const points=new Map()
+ const point=e=>{const r=el.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+ const width=()=>el.clientWidth-74
+ const zone=p=>p.x>=width()?'price':p.y>=el.clientHeight-25?'time':'plot'
+ const cursor={price:'ns-resize',time:'ew-resize',plot:'crosshair'}
+ const fraction=x=>clamp(x/width(),0,1)
+ let mode,origin,initial,span,center,carry=0
+ function start(){
+  const [a,b]=points.values()
+  origin=a;initial=pan.n;mode=b?'pinch':zone(a)
+  if(b){span=Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));center=(a.x+b.x)/2}
+  el.style.cursor=cursor[mode]==='crosshair'?'grabbing':cursor[mode]||'grabbing'
  }
+ el.onpointerdown=e=>{
+  if(e.button!==0||!pan.n||points.size>=2)return
+  el.setPointerCapture(e.pointerId);points.set(e.pointerId,point(e));start()
+  if(mode==='plot')draw(pointer=origin)
+ }
+ el.onpointermove=e=>{
+  const pos=point(e),prev=points.get(e.pointerId)
+  if(!prev){
+   if(points.size||e.pointerType==='touch')return
+   el.style.cursor=cursor[zone(pos)]
+   draw(pointer=zone(pos)==='plot'?pos:undefined);return
+  }
+  points.set(e.pointerId,pos);pointer=undefined
+  if(mode==='pinch'){
+   const [a,b]=points.values(),mid=(a.x+b.x)/2
+   zoomPlot(initial*span/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),fraction(center))
+   if(mid!==center)movePlot((mid-center)/pan.step)
+   center=mid
+  }else if(mode==='time')zoomPlot(initial*Math.exp((pos.x-origin.x)/200),1)
+  else if(mode==='price'){
+   const {mid,range,auto}=pan.axis
+   pan.scale={mid,range:clamp(range*Math.exp((pos.y-prev.y)/150),auto/12,auto*15)}
+   draw()
+  }else{
+   const {mid,range,height}=pan.axis
+   if(pan.scale||Math.abs(pos.y-origin.y)>6&&Math.abs(pos.y-origin.y)>Math.abs(pos.x-origin.x))
+    pan.scale={mid:mid+(pos.y-prev.y)*range/height,range}
+   movePlot((pos.x-prev.x)/pan.step)
+  }
+ }
+ function end(e){
+  if(!points.delete(e.pointerId))return
+  if(points.size){start();return}
+  el.style.cursor=cursor[zone(point(e))]
+  draw(pointer=e.type==='pointerup'&&e.pointerType==='mouse'&&mode==='plot'?point(e):undefined)
+ }
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=end
+ el.onpointerleave=()=>{if(!points.size){pointer=undefined;draw()}}
+ el.ondblclick=e=>{
+  if(zone(point(e))==='price'){pan.scale=null;draw()}
+  else panAct('now')
+ }
+ el.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(!pan.n||points.size)return
+  const pos=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1
+  if(!e.ctrlKey&&(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))){
+   pointer=undefined;movePlot(-(e.deltaX||e.deltaY)*unit/pan.step);return
+  }
+  pointer=zone(pos)==='plot'?pos:undefined
+  const size=(pan.zoomRequest?.size||pan.n)*Math.exp(clamp(e.deltaY*unit*(e.ctrlKey?.01:.002),-.45,.45))+carry
+  carry=size-Math.round(size)
+  zoomPlot(size,fraction(pos.x))
+ },{passive:false})
 }

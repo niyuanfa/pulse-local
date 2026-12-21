@@ -11,6 +11,16 @@ function pPrice(r){
 }
 function pFloat(book,px){return book.pos?(px-book.pos.avg)*book.pos.qty*book.pos.d:0}
 function pUrl(path='',q=''){return '/api/paper'+path+'?symbol='+symbol()+q}
+function paperBrief(book,hist){
+ const pos=book.pos,e=last(book.signals)
+ const levels=(entry,take,stop)=>'<div class="planEffects"><span>参考价 <b>'+price(entry)+'</b></span><span>止盈 <b class="up">'+price(take)+'</b></span><span>止损 <b class="down">'+price(stop)+'</b></span></div>'
+ const status=pos?maSide(pos.d)+' · '+fm(pos.qty,6)+' '+coins[idx]:'空仓'
+ const holding=pos?levels(pos.avg,pos.take,pos.stop).replace('参考价','持仓均价'):'<div class="hint">等待 4h 双均线信号。至少 15 个相似样本中有 8 个支持，且通过强平距离检查，才会模拟开仓。</div>'
+ const decision=e?(e.ok?'当时模拟开仓':!e.safe?'跳过 · 强平距离不足':'跳过 · 支持票不足'):'暂无信号'
+ return '<section class="panel paperBrief"><div><h2>'+ic('activity',18)+(hist?'回放结束时':'当前模拟持仓')+' · '+coins[idx]+'/USDT '+chip(status,pos?color(pos.d):'blue')+'</h2>'+holding+'</div>'+
+ '<div><h2>'+ic('brain',18)+'最近一次 AI 决策 '+chip(decision,e?.ok?'blue':'gold')+'</h2>'+
+ (e?'<div class="hint">'+maTime(e.ts)+' · '+esc(e.kind)+' · '+maSide(e.d)+' · 相似样本支持 '+e.vote.hits+' / '+e.vote.n+'</div>'+levels(e.entry,e.take,e.stop):'<div class="hint">当前账本中还没有可评估的入场信号。</div>')+'</div></section>'
+}
 function paperPage(){
  const r=pRun(),hist=paper.hist
  const top=deskPicker()+'<div class="pHead"><div class="row wrap"><h2>'+ic('activity',20)+''+coins[idx]+' 双均线模拟交易</h2>'+chip('仅模拟','blue')+'</div><div class="times">'+pBtn('live','实时测试',!hist)+pBtn('past','近 60 天回放',hist)+'</div><div class="row"><button class="linky" data-paper="rules">交易规则</button><button class="secondary" data-paper="sync">'+ic('refresh',15)+' 同步账本</button></div></div>'
@@ -34,7 +44,7 @@ function paperPage(){
  const days=Object.keys(b.days).reverse(),date=days.includes(paper.day)?paper.day:days[0]
  const daily=table(['分组','日初权益','期末权益','当日盈亏','已平仓净额','浮盈亏','手续费','平仓数','平均盈亏比','盈利因子','累计盈亏'],[a,c].map((x,i)=>{const d=x.days[date];return [i?'原策略':'AI 筛选',fm(d.begin),fm(d.equity),pNum(d.net),pNum(d.realized),pNum(d.floating),fm(d.fees),d.closed,fm(d.payoff),fm(d.factor),pNum(d.total)]}))
  const tabs='<section class="panel"><div class="between" style="margin-bottom:16px"><div class="times">'+pBtn('fills','买卖记录 '+fills.length,paper.view==='fills')+pBtn('signals','信号决策 '+signals.length,paper.view==='signals')+pBtn('daily','每日盈亏',paper.view==='daily')+'</div><div class="row wrap">'+(paper.view==='daily'?'<select aria-label="日报日期" onchange="paper.day=this.value;render()">'+pOptions(days.map((day,i)=>[day,day+(!i?' · 截至快照':'')]),date)+'</select>':'')+'<button class="pExport" data-paper="csv">导出 CSV ↓</button></div></div>'
- return box+header+chart+side+tabs+(paper.view==='daily'?daily:paper.view==='fills'?table(['北京时间','操作','成交价','数量（币）','止盈','止损','手续费','平仓净额','依据','图表'],fills):table(['北京时间','方向','信号','参考价','止盈','止损','AI 支持票','决策'],signals))+'<div class="pInfo">按北京时间自然日统计，末日数据以快照为准。每次成交计入 0.05% 手续费和 0.02% 滑点，'+(r.hasRates?'已计可用资金费。':'资金费暂缺。')+(r.hasMark?'标记价模拟强平，按固定维持率估算。':'标记价暂缺，强平未校验。')+'模拟表现不代表未来收益。</div></section></div>'
+ return box+header+(key==='ai'?paperBrief(a,hist):'')+chart+side+tabs+(paper.view==='daily'?daily:paper.view==='fills'?table(['北京时间','操作','成交价','数量（币）','止盈','止损','手续费','平仓净额','依据','图表'],fills):table(['北京时间','方向','信号','参考价','止盈','止损','AI 支持票','决策'],signals))+'<div class="pInfo">按北京时间自然日统计，末日数据以快照为准。每次成交计入 0.05% 手续费和 0.02% 滑点，'+(r.hasRates?'已计可用资金费。':'资金费暂缺。')+(r.hasMark?'标记价模拟强平，按固定维持率估算。':'标记价暂缺，强平未校验。')+'模拟表现不代表未来收益。</div></section></div>'
 }
 function paperDraw(){
  const el=$('.pChart'),r=pRun()

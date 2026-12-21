@@ -1,6 +1,6 @@
 // The chart timeframe is independent of the signal, ledger and forecast clocks.
 const frameCache=new Map(),pendingFrames=new Map(),frameTicks=new Map()
-let shown='',requested='',chartEpoch=0,wasDemo=opts.demo
+let pendingCoin=null,shown='',requested='',chartEpoch=0,wasDemo=opts.demo
 const frameKey=(frame,pair=symbol())=>pair+'/'+frame
 const plotFrame=()=>shown||tf
 const plotStep=()=>tfs[plotFrame()]*60000
@@ -32,7 +32,7 @@ function showFrame(frame){
  frameButtons();draw()
 }
 function resetChart(){
- panReset();chartEpoch++;shown=requested='';frameTicks.clear()
+ pendingCoin=null;panReset();chartEpoch++;shown=requested='';frameTicks.clear()
  if(opts.demo||wasDemo)frameCache.clear()
  wasDemo=opts.demo
 }
@@ -40,8 +40,27 @@ function warmFrames(){
  if(opts.demo||!data.live||![0,1,2,6].includes(tab))return
  for(const frame of Object.keys(tfs))if(frame!==tf)fetchFrame(frame)
 }
-function fetchFrame(frame,force=false){
- const pair=symbol(),key=frameKey(frame),step=tfs[frame]*60000,started=Date.now()
+async function switchOverviewCoin(next){
+ const epoch=++chartEpoch,frame=plotFrame()
+ requested=''
+ frameButtons()
+ pendingCoin=next===idx?null:next
+ strip()
+ if(next===idx)return
+ const seed=await fetchFrame(frame,false,pairs[next])
+ if(epoch!==chartEpoch||tab!==0)return
+ pendingCoin=null
+ if(!seed){
+  strip()
+  toast(coins[next]+' 行情未返回，已保留 '+coins[idx]+' 图表')
+  return
+ }
+ keepFrame(frameKey(tf),data.ks,data.updated)
+ idx=next;tf=frame;filter='全部'
+ reset(seed)
+}
+function fetchFrame(frame,force=false,pair=symbol()){
+ const key=frameKey(frame),step=tfs[frame]*60000,started=Date.now()
  const existing=frameCache.get(key)
  if(!force&&existing&&started-existing.at<12000&&last(existing.ks).end>=started)return Promise.resolve(existing)
  if(pendingFrames.has(key))return pendingFrames.get(key)
@@ -70,6 +89,7 @@ function fetchFrame(frame,force=false){
 }
 function chooseChart(frame){
  if(!Object.hasOwn(tfs,frame))return
+ if(pendingCoin!==null){pendingCoin=null;strip()}
  const epoch=++chartEpoch
  if(!data.live){
   if(opts.demo){if(frame!==tf)keepFrame(frameKey(frame),fake(frame).ks,Date.now());showFrame(frame)}

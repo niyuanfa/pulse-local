@@ -5,7 +5,7 @@ const src=page.split('<script>')[1].split('for(let [a,b] of Object.entries({aler
 const sockets=[],raf=[],timers=new Map()
 let next=0
 const controls=['1m','5m','15m','1h','4h','1d'].map(chart=>({dataset:{chart},classList:{toggle(){}},setAttribute(name,value){this.pressed=value}}))
-const ctx={assert,console,Date,controls,sockets,raf,timers,
+const ctx={navigator:{onLine:true},assert,console,Date,controls,sockets,raf,timers,
  document:{hidden:false,querySelectorAll(){return controls},querySelector(){return {}},addEventListener(){}},
  ResizeObserver:class{},WebSocket:class{constructor(url){this.url=url;sockets.push(this)}close(){this.closed=true}},
  requestAnimationFrame(f){raf.push(f);return raf.length},
@@ -55,7 +55,23 @@ await vm.runInNewContext(src+`
  const delayed=feed.onmessage;feed.onclose();assert(feed.closed)
  timers.get(quoteFeed.retry)();assert(quoteFeed.socket!==feed&&quoteFeed.socket)
  delayed({data:'bad'});stopQuotes();assert(!quoteFeed.socket)
- opts.demo=true;connectQuotes();assert(!quoteFeed.socket)
+ opts.demo=true;connectQuotes();assert(!quoteFeed.socket);opts.demo=false
+ const requests=new Map(),views=[]
+ fetchFrame=(frame,force,pair)=>new Promise(done=>requests.set(pair,done))
+ strip=()=>{};toast=()=>{};render=()=>views.push([idx,tf,data.live])
+ warmFrames=loadDual=connectStream=connectQuotes=()=>{}
+ const seed={ks:seeds['4h'],at:now}
+ const slow=switchOverviewCoin(1),fast=switchOverviewCoin(3)
+ assert.equal(idx,0);assert.equal(data.ks,strategy);assert.equal(views.length,0)
+ assert.equal(requests.size,2)
+ requests.get(pairs[3])(seed);await fast
+ requests.get(pairs[1])(seed);await slow
+ assert.equal(idx,3);assert.equal(tf,'4h');assert(data.live)
+ assert.deepEqual(views,[[3,'4h',true]])
+ const failure=switchOverviewCoin(2)
+ requests.get(pairs[2])();await failure
+ assert.equal(idx,3);assert.equal(pendingCoin,null);assert.equal(views.length,1)
+
 })()
 `,ctx)
 console.log('10 concurrent tickers, 6 chart-only switches, independent series, out-of-order data and reconnect passed')

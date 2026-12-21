@@ -70,6 +70,26 @@ Date.now=()=>now+horizon
 recalcBTC()
 assert(!btc.locked&&!btc.snapshot)
 assert(!btcMarkup().includes('入场价'))
+Date.now=()=>now
+for(idx=0;idx<coins.length;idx++){
+ const scale=[50000,1600,60,440,.75,.125,.35,10,20,1.3][idx]/50000
+ const series=bars.map(k=>({...k,o:k.o*scale,c:k.c*scale,h:k.h*scale,l:k.l*scale}))
+ data={live:true,ks:series,updated:now}
+ Object.assign(forecasts[idx],{bars:series,pos,oi})
+ const html=btcCard()
+ assert(html.includes(coins[idx]+'/USDT')&&html.includes('分析依据')&&!html.includes('btcExplain'))
+ assert(!html.includes('NaN')&&!html.includes('undefined'))
+ if(idx)assert(!html.includes('BTC 消息'))
+ for(const p of btc.snapshot.plans){
+  assert(p.side*(p.take-p.entry)>0&&p.side*(p.entry-p.stop)>0)
+  assert.equal(p.stop,maRound(p.stop))
+ }
+}
+idx=0
+assert.equal(btcStats([{symbol:'ETHUSDT',timestamp:now,longAccount:.5}],'longAccount','BTCUSDT').length,0)
+const brief=paperBrief({pos:null,signals:[{ts:now,kind:'突破',d:1,ok:false,safe:true,vote:{hits:6,n:15},entry:50000,take:51000,stop:49500}]},false)
+assert(brief.includes('支持票不足')&&brief.includes('6 / 15')&&brief.includes('空仓'))
+assert(paperBrief({pos:{avg:50000,take:51000,stop:49500,d:1,qty:.1},signals:[]},true).includes('持仓均价'))
 Date.now=actualNow
 opts.demo=true
 assert(forecastBlocked(now))
