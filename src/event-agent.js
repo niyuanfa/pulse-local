@@ -101,6 +101,7 @@ function goalMarkup(){
  const lines=['BTCUSDT','ETHUSDT'].map(pair=>{
   const row=g.latest.find(r=>r.pair===pair),book=trialState.books[pair]
   const head='<b>'+pair.slice(0,3)+' · '+trialTerm(book.term)+'</b>'
+  if(book.enabled&&book.error)return '<div>'+head+'<span>'+esc(book.error)+'</span><small>'+(book.retry?time(book.retry,true,true)+' 后自动重试':'等待恢复')+'</small></div>'
   if(!row||row.term!==book.term)return '<div>'+head+'<span>'+esc(!book.enabled?'已暂停':pair===trialState.pair&&trialState.error||'等待下一轮预测')+'</span></div>'
   const {decision:d}=row,gate=d.gate
   const sample=gate.n?'命中 '+gate.wins+'/'+gate.n+' · 下界 '+fm(gate.lower*100,1)+'%':'尚无已结算验证样本'

@@ -181,7 +181,7 @@ CREATE INDEX IF NOT EXISTS event_drill_recent ON event_drills(pair,term,id)`)
  }
  await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS event_pair_open ON event_trials(pair) WHERE result IS NULL; CREATE UNIQUE INDEX IF NOT EXISTS event_pair_drill ON event_drills(pair) WHERE result IS NULL')
 }
-export function eventAgent(db,{market=indexBars,ask,now=Date.now}={}){
+export function eventAgent(db,{market=indexBars,ask,now=Date.now,spacing=0}={}){
  const goal=goalLedger(db,now)
  const first=(sql,...args)=>db.prepare(sql).bind(...args).first()
  const all=async(sql,...args)=>(await db.prepare(sql).bind(...args).all()).results||[]
@@ -239,7 +239,7 @@ export function eventAgent(db,{market=indexBars,ask,now=Date.now}={}){
   const books={}
   for(const name of PAIRS){
    const row=await active(name),order=row?JSON.parse(row.record):null,cash=s.books[name].cash,locked=order?.stake||0
-   books[name]={cash,locked,equity:cash+locked,pnl:cash+locked-BANK,enabled:!!s.books[name].enabled,term:s.books[name].term}
+   books[name]={error:s.books[name].error||'',retry:s.books[name].retry||0,cash,locked,equity:cash+locked,pnl:cash+locked-BANK,enabled:!!s.books[name].enabled,term:s.books[name].term}
   }
   const journal=(await all('SELECT pair,at,kind,text FROM event_journal WHERE pair=? ORDER BY id DESC LIMIT 20',pair))
   return {...view,books,journal,goal:await goal.status()}
@@ -338,6 +338,16 @@ export function eventAgent(db,{market=indexBars,ask,now=Date.now}={}){
     await run('INSERT INTO event_drills(pair,term,record) VALUES(?,?,?)',pair,order.term||latestBook.term,JSON.stringify({...order,stake:0}))
     return
    }
+   // Serialize provider calls across Cron invocations without blocking settlements.
+   if(spacing){
+    const schedule=await read()
+    if(schedule.nextModelAt>now()){
+     const waiting=schedule.books[pair]
+     waiting.error='错峰等待模型调用';waiting.retry=schedule.nextModelAt
+     await save(schedule)
+     return
+    }
+   }
    const key=pair+'/'+latestBook.term,w=fit(latestBook.weights[key])
    const asOf=now()
    const bars=(await market(pair)).filter(b=>b.t+minute<=asOf)
@@ -350,6 +360,12 @@ export function eventAgent(db,{market=indexBars,ask,now=Date.now}={}){
    const trainDecided=trained.filter(r=>r.result==='win'||r.result==='loss')
    const cases=collectCases([...(await all("SELECT record FROM event_trials WHERE pair=? AND term=? AND result IS NOT NULL ORDER BY id DESC LIMIT 240",pair,latestBook.term)),...(await all("SELECT record FROM event_drills WHERE pair=? AND term=? AND result IS NOT NULL ORDER BY id DESC LIMIT 240",pair,latestBook.term))].map(r=>JSON.parse(r.record)))
    const sense=experienceOf(cases,x,latestBook.term)
+   if(spacing){
+    const schedule=await read()
+    if(schedule.books[pair].version!==v||!schedule.books[pair].enabled)return
+    schedule.nextModelAt=now()+spacing
+    await save(schedule)
+   }
    const answer=await ask({pair,minutes:latestBook.term,closedAt:cutoff,minuteCloses:bars.slice(-61).map(b=>b.c),candles:bars.slice(-24).map(candle),onlineUpScore:score,experience:sense,history:history.map(({direction,entry,close,result,x,reason,review},i)=>({direction,entry,close,result,momentum:x?.slice(1,6),reason:i<3?reason:undefined,review:i<3?review?.cause:undefined})),training:trained.slice(0,8).map(({direction,result,review})=>({direction,result,review:review?.cause})),trainHit:trainDecided.length?trainDecided.filter(r=>r.result==='win').length/trainDecided.length:null,breakEven:1/(1+payout(latestBook.term)),momentum:x.slice(1)})
    const latest=await read(),target=latest.books[pair]
    if(target.version!==v||!target.enabled)return
@@ -412,5 +428,5 @@ export function eventAgent(db,{market=indexBars,ask,now=Date.now}={}){
 }
 export async function tickEvents(env){
  if(!env?.DB)return
- await eventAgent(env.DB,{market:(pair,start)=>indexBars(pair,start,env),ask:input=>siliconPredict(input,env)}).tick()
+ await eventAgent(env.DB,{spacing:60000,market:(pair,start)=>indexBars(pair,start,env),ask:input=>siliconPredict(input,env)}).tick()
 }

@@ -12,7 +12,7 @@ function parseRSS(xml){
 }
 async function eventsAPI(request,env){
   if(!env?.DB)return response({error:'NO_STORE'},503)
-  const agent=eventAgent(env.DB,{market:(pair,start)=>indexBars(pair,start,env),ask:input=>siliconPredict(input,env)})
+  const agent=eventAgent(env.DB,{spacing:60000,market:(pair,start)=>indexBars(pair,start,env),ask:input=>siliconPredict(input,env)})
   const url=new URL(request.url)
   let pair=url.searchParams.get('pair')||'BTCUSDT'
   if(request.method==='POST'){
