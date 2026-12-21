@@ -3,14 +3,17 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import worker from '../worker/index.js'
+import {authEnv,loginCookie} from './test-session.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(fs.readFileSync('drizzle/0001_paper_session.sql','utf8'))
-const env={DB:{prepare(sql){
+const env={...authEnv,DB:{prepare(sql){
  let q=db.prepare(sql),a=[]
- return {bind(...v){a=v;return this},first(){return q.get(...a)},run(){return {meta:q.run(...a)}}}
-}}}
+ const bound={bind(...v){a=v;return bound},first(){return q.get(...a)},all(){return {results:q.all(...a)}},run(){return {meta:q.run(...a)}}}
+ return bound
+},exec(sql){db.exec(sql)}}}
+const cookie=await loginCookie(worker,env,'https://test')
 async function api(path,data,code=200){
- const res=await worker.fetch(new Request('https://test/api/paper'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),env)
+ const res=await worker.fetch(new Request('https://test/api/paper'+path,data?{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(data)}:{headers:{cookie}}),env)
  const val=await res.json()
  assert.equal(res.status,code,JSON.stringify(val).slice(0,150))
  return val

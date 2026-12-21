@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import worker from '../worker/index.js'
 import {page} from './assemble.mjs'
+import {authEnv,loginCookie} from './test-session.mjs'
 
 const paths=['/fapi/v1/klines?symbol=ETHUSDT&interval=1m&limit=1000','/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit=240',
  '/fapi/v1/ticker/24hr?symbol=ETHUSDT','/fapi/v1/markPriceKlines?symbol=BTCUSDT&interval=4h&limit=499',
@@ -9,8 +10,9 @@ const paths=['/fapi/v1/klines?symbol=ETHUSDT&interval=1m&limit=1000','/fapi/v1/k
  '/fapi/v1/depth?symbol=SOLUSDT&limit=20','/fapi/v1/indexPriceKlines?pair=ETHUSDT&interval=1m&limit=1500']
 let network=0
 globalThis.fetch=async()=>{network++;throw Error('Unexpected proxy call')}
-const staleConfig={PULSE_MARKET_ORIGIN:'https://unused.invalid',PULSE_MARKET_TOKEN:'x'.repeat(64)}
-const call=(path)=>worker.fetch(new Request('https://local.test'+path),staleConfig)
+const staleConfig={...authEnv,PULSE_MARKET_ORIGIN:'https://unused.invalid',PULSE_MARKET_TOKEN:'x'.repeat(64)}
+const cookie=await loginCookie(worker,staleConfig)
+const call=(path)=>worker.fetch(new Request('https://local.test'+path,{headers:{cookie}}),staleConfig)
 assert.equal(await (await call('/')).text(),page)
 for(const p of [...paths,'/market/stream?symbol=BTCUSDT','/market/snapshot?symbol=BTCUSDT']){
  assert.equal((await call('/api'+p)).status,404)

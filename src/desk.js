@@ -25,12 +25,15 @@ function deskPicker(){
 function deskOpen(force=false){
  if(tab===7&&idx>1){idx=0;force=true;toast('事件合约目前只分析 BTC 与 ETH')}
  history.replaceState(null,'','?coin='+coins[idx]+(tab===7?'#events':'#perp'))
+ if(tab===7&&xp.seriesPair&&xp.seriesPair!==symbol())Object.assign(xp,{series:null,sample:null,seriesPair:'',quote:null})
+ if(tab===7&&typeof pollTrials==='function'){trialState=null;pollTrials()}
  const next=tab===7?'1m':force?plotFrame():'5m'
  if(force||tf!==next){tf=next;reset()}else render()
  deskLoad(true);window.scrollTo(0,0)
 }
 function deskAction(k){
  if(k==='trial'){pollTrials(true);return}
+ if(k==='resetBank'){resetBank();return}
  if(k==='refresh'){deskLoad(true);loadNews();refresh();return}
  if(k==='risk')return modal('风险与逐仓杠杆','<p class="hint">参数保存在本机，只影响永续策略测算。模拟交易页单独设置各币种杠杆。</p><div class="xForm">'+xField('模拟权益 USDT','cash',xp.cash)+xField('风险预算 %','risk',xp.risk)+xField('杠杆倍数','lev',xp.leverage)+'</div><button class="primary" data-desk="save">应用参数</button>')
  if(k==='save'){
@@ -53,7 +56,7 @@ async function deskLoad(force=false){
  if(tab<6||opts.demo)return
  const pair=symbol()
  if(xp.asset!==pair){
-  Object.assign(xp,{asset:pair,quote:null,one:null,order:null,pos:null,oi:null,busy:false,at:0,series:null,sample:null,bonus:null,quoted:0});xp.task++
+  Object.assign(xp,{asset:pair,quote:null,one:null,order:null,pos:null,oi:null,busy:false,at:0,series:null,seriesPair:'',sample:null,bonus:null,quoted:0});xp.task++
  }
  if(tab===7&&(force||(Date.now()-(xp.sample?.at||0)>60000||Date.now()-(xp.sample?.end||0)>=eventFrames[xp.term][1]*60000))&&(!xp.loading||force))eventLoad()
  if(xp.busy||!force&&Date.now()-xp.at<13000)return
@@ -70,7 +73,7 @@ async function deskLoad(force=false){
 }
 function deskPaint(){
  if(tab===6&&$('#xBody')){$('#xBody').innerHTML=perpBody();draw()}
- if(tab===7&&$('#xEvent')){const control=$('[data-desk="trial"]');if(control&&trialState&&!trialState.enabled&&!trialState.active)control.textContent='启动 '+coins[idx]+' · '+trialTerm(xp.term);$('#xEvent').innerHTML=eventBody();eventPaint()}
+ if(tab===7&&$('#xEvent')){$('#xEvent').innerHTML=eventBody();eventPaint()}
 }
 function xNews(){
  const names=['比特币','以太','索拉纳','币安币','瑞波','狗狗币','卡尔达诺','预言机','雪崩','隋']
@@ -210,7 +213,7 @@ async function eventLoad(){
  try{
   const bars=await eventBars(term)
   if(key!==xp.task||pair!==symbol()||term!==xp.term||opts.demo)return
-  xp.series=bars;xp.sample=eventStudy(bars,term/eventFrames[term][1])
+  xp.series=bars;xp.seriesPair=pair;xp.sample=eventStudy(bars,term/eventFrames[term][1])
   if(tab===7)for(const t of [10,30,1440])if(!eventPool.has(pair+'/'+eventFrames[t][0]))eventBars(t).catch(()=>{})
  }catch{if(key===xp.task)xp.err='指数 K 线不可用，暂缓分析。'}
  finally{if(key===xp.task){xp.loading=false;deskPaint()}}
@@ -222,17 +225,40 @@ async function chooseTerm(term){
   const bars=opts.demo?null:await eventBars(term)
   if(id!==termChoice||seq!==serial||tab!==7)return
   const sample=bars?eventStudy(bars,term/eventFrames[term][1]):null
-  Object.assign(xp,{term,series:bars,sample,bonus:null,quoted:0,err:'',loading:false,task:xp.task+1})
+  Object.assign(xp,{term,series:bars,seriesPair:symbol(),sample,bonus:null,quoted:0,err:'',loading:false,task:xp.task+1})
   for(const b of all('.xTerm [data-desk]'))b.classList.toggle('active',b.dataset.desk==='term'+term)
+  if(typeof pollTrials==='function')fetch('/api/events/agent',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pair:symbol(),term})}).then(async r=>{if(!r.ok)toast(await r.text());else pollTrials()}).catch(()=>{})
   deskPaint()
  }catch{if(id===termChoice&&tab===7&&seq===serial)toast('指数数据暂缺，保留原期限')}
 }
+function eventQuote(pair=symbol()){
+ const q=xp.indexQuotes?.[pair]||(xp.asset===pair?xp.quote:null)
+ return q&&+q.indexPrice>0&&Math.abs(Date.now()-q.time)<20000?q:null
+}
+function eventSeries(){return xp.seriesPair===symbol()?xp.series:null}
+function eventLivePx(pair=symbol()){
+ const q=eventQuote(pair)
+ if(q)return +q.indexPrice
+ return pair===symbol()&&xp.seriesPair===pair?last(xp.series||[])?.c||null:null
+}
+function eventEntryPx(){
+ const o=trialState?.active
+ return o&&o.pair===symbol()&&o.entry>0?o.entry:null
+}
+function eventMarks(){
+ const entry=eventEntryPx()
+ return '<span class="live">实时指数</span>'+(entry?'<span class="entry">开仓 '+fm(entry,4)+'</span>':'<span>开仓后显示开仓价线</span>')
+}
+function eventChart(){
+ const live=eventLivePx()
+ return '<section class="panel eventChart"><div class="between wrap"><div class="row wrap">'+icon(idx,28)+'<h2>'+coins[idx]+'USDT</h2><strong id="eventLive">'+(live?fm(live,4):'—')+'</strong></div><div class="eventMarks" id="eventMarks">'+eventMarks()+'</div></div><canvas id="evPlot" aria-label="指数K线，实时价格与开仓价格"></canvas><div class="hint">绿虚线是实时指数，灰虚线是本轮开仓价。拖动回看，双击复位。</div></section>'
+}
 function eventPage(){
- return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section><section class="panel" id="trialAgent">'+trialMarkup()+'</section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
+ return '<div class="stack xDesk"><section class="panel"><div class="between wrap"><div class="row wrap"><h2>'+ic('clock',21)+'事件合约</h2>'+chip('仅模拟','blue')+'<div class="times">'+['BTC','ETH'].map((s,i)=>'<button data-coin="'+i+'" class="'+(i===idx?'active':'')+'">'+s+'/USDT</button>').join('')+'</div></div><div class="row"><button data-desk="method" class="linky">验证方法</button><button data-desk="refresh" class="secondary">刷新分析</button></div></div><div class="xTerm between wrap"><div class="times">'+[10,30,60,1440].map((v,i)=>'<button data-desk="term'+v+'" class="'+(xp.term===v?'active':'')+'">'+['10 分钟','30 分钟','1 小时','1 天'][i]+'</button>').join('')+'</div><span class="small">指数价结算 · 持平退回合约金 · 到期前不平仓</span></div></section>'+eventChart()+'<section class="panel" id="trialAgent">'+trialMarkup()+'</section><div class="stack" id="xEvent">'+eventBody()+'</div></div>'
 }
 function eventBody(){
- const f=xFactors(),s=xp.asset===symbol()&&!opts.demo?xp.sample:null
- const top='<section class="panel xLead"><div class="between wrap"><div class="row wrap">'+icon(idx,28)+'<h2>'+coins[idx]+' 价格指数</h2><strong>'+price(+f.q?.indexPrice||null)+'</strong></div><button class="primary" data-desk="quote">输入合约报价</button></div>'
+ const f=xFactors(),s=xp.seriesPair===symbol()&&!opts.demo?xp.sample:null
+ const top='<section class="panel xLead"><div class="between wrap"><div class="row wrap">'+icon(idx,28)+'<h2>'+coins[idx]+' 价格指数</h2><strong>'+fm(eventLivePx(),4)+'</strong></div><button class="primary" data-desk="quote">输入合约报价</button></div>'
  if(!s)return top+'<div class="pHint">观望 · '+(opts.demo?'演示数据不参与事件预测':xp.err||'正在读取指数历史，按时间分离训练与检验样本…')+'</div></section><div class="xPair">'+xSignals(f)+'</div>'
  const st=s.dir>0?s.up:s.dir<0?s.down:null,valid=xp.quoteFor===eventKey()&&Date.now()-xp.quoted<60000
  const ev=valid?eventEV(st,xp.stake,xp.bonus,xp.cost):null,fmt=v=>v==null?'—':fm(v*100,1)+'%'
@@ -251,27 +277,81 @@ function eventBody(){
  const label=why.length?'观望 · 未通过':'模拟候选 · '+(s.dir>0?'上涨':'下跌')
  const point=(l,v,t)=>'<div><small>'+l+'</small><b>'+v+'</b><small>'+t+'</small></div>'
  const row=(v,n)=>[n,v.n,v.w,v.n-v.w-v.t,v.t,fmt(v.rate),fmt(v.bounds[0])+' – '+fmt(v.bounds[1])]
- return top+'<div class="xGrid">'+point('当前决策',label,s.bias>0?'顺势模型':'反向模型')+point('研究方向',s.dir>0?'上涨':s.dir<0?'下跌':'中性','仅作模拟观察')+point('置信度参考',fmt(st?.rate),'同向样本外命中率')+point('95% 区间下界',fmt(st?.bounds[0]),'门槛 ≥ 95%')+'</div><div class="pHint">'+(why.length?why.join('　·　'):'本次估算通过筛选，实际胜率与收益仍不确定。')+'</div><canvas id="evPlot" aria-label="币安指数价格走势"></canvas><div class="hint">指数收盘价走势 · '+eventFrames[xp.term][0]+' · 数据截至 '+maTime(s.end)+' · 拖动回看，双击复位</div></section>'+
+ return top+'<div class="xGrid">'+point('当前决策',label,s.bias>0?'顺势模型':'反向模型')+point('研究方向',s.dir>0?'上涨':s.dir<0?'下跌':'中性','仅作模拟观察')+point('置信度参考',fmt(st?.rate),'同向样本外命中率')+point('95% 区间下界',fmt(st?.bounds[0]),'门槛 ≥ 95%')+'</div><div class="pHint">'+(why.length?why.join('　·　'):'本次估算通过筛选，实际胜率与收益仍不确定。')+'</div><div class="hint">指数 '+eventFrames[xp.term][0]+' · 数据截至 '+maTime(s.end)+'</div></section>'+
  '<section class="panel">'+head('cash','期望值 · USDT',chip(valid?'手动报价 · '+Math.ceil((xp.quoted+60000-Date.now())/1000)+' 秒':'等待新报价','gold'))+'<div class="xGrid">'+point('合约金 / 总奖金',valid?fm(xp.stake)+' / '+fm(xp.bonus):'—','奖金包含本金')+point('保本胜率',fmt(ev?.breakEven),'按无持平估算')+point('样本 EV',ev?pNum(ev.net):'—','计入持平和成本')+point('保守 EV',ev?pNum(ev.low):'—','需严格大于零')+'</div><div class="hint">仅按手动输入的当次报价估算。验证使用指数 K 线近似成交与到期价，实际逐秒价格可能不同。命中率和正 EV 均无法保证。</div></section>'+
  '<section class="panel">'+head('line','样本外验证',chip(s.train+' 组训练样本','blue'))+table(['方向','样本','命中','未命中','持平','历史命中率','Wilson 95% 区间'],[row(s.up,'上涨'),row(s.down,'下跌')])+'<p class="hint">检验期 '+maTime(s.split)+' 至 '+maTime(s.end)+'，每个期限只采一次。消息及盘口只用于实时风险拦截，未纳入历史命中率。样本可能相关。</p>'+(st?'<details><summary>最近同向检验记录</summary>'+table(['起始时间','到期时间','起始指数','到期指数','结果'],st.rows.map(v=>[maTime(v.t),maTime(v.end),fm(v.open,4),fm(v.close,4),!v.y?'持平':v.y===st.d?'命中':'未命中']))+'</details>':'')+'</section><div class="xPair">'+xSignals(f)+'</div>'
 }
+let eventQuoteAt={},eventQuoteBusy=false
+async function eventLive(){
+ if(tab!==7||opts.demo||document.hidden||eventQuoteBusy)return
+ const pair=symbol(),orderPair=trialState?.active?.pair
+ const need=[pair,orderPair].filter((v,i,a)=>v&&a.indexOf(v)===i&&Date.now()-(eventQuoteAt[v]||0)>=900)
+ if(!need.length)return
+ eventQuoteBusy=true
+ try{
+  xp.indexQuotes=xp.indexQuotes||{}
+  await Promise.all(need.map(async item=>{
+   const q=await market('/fapi/v1/premiumIndex?symbol='+item)
+   if(q.symbol!==item||!(+q.indexPrice>0)||Math.abs(q.time-Date.now())>30000)return
+   xp.indexQuotes[item]=q;eventQuoteAt[item]=Date.now()
+   if(item===symbol()){xp.quote=q;xp.asset=item}
+  }))
+  if(tab!==7)return
+  const live=$('#eventLive'),trial=$('#trialLive'),chart=eventLivePx(),order=eventLivePx(trialState?.active?.pair||symbol())
+  if(live&&chart)live.textContent=fm(chart,4)
+  if(trial&&order)trial.textContent=trialPrice(order)
+  eventPaint()
+ }catch{}
+ finally{eventQuoteBusy=false}
+}
 function eventPaint(){
- const el=$('#evPlot');if(!el||!xp.series)return
+ const marks=$('#eventMarks');if(marks)marks.innerHTML=eventMarks()
+ const liveTag=$('#eventLive'),live=eventLivePx()
+ if(liveTag)liveTag.textContent=live?fm(live,4):'—'
+ const el=$('#evPlot'),series=eventSeries()
+ if(el&&!series?.length){const ctx=el.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,el.width,el.height);return}
+ if(!el||!series?.length)return
  const key=symbol()+xp.term
  if(xp.chartKey!==key){xp.chartKey=key;xp.offset=0}
  const plot=()=>{
- const w=el.clientWidth,h=el.clientHeight,d=window.devicePixelRatio||1
- el.width=w*d;el.height=h*d
- const ctx=el.getContext('2d');ctx.scale(d,d)
- const end=xp.series.length-xp.offset,a=xp.series.slice(end-90,end)
- const lo=Math.min(...a.map(k=>k.c)),hi=Math.max(...a.map(k=>k.c)),y=v=>15+(hi-v)/(hi-lo||1)*(h-49),dx=(w-78)/a.length
- ctx.font='12px Arial';ctx.fillStyle='#687997';ctx.strokeStyle='#e8eef8'
- for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3;ctx.beginPath();ctx.moveTo(0,y(v));ctx.lineTo(w-75,y(v));ctx.stroke();ctx.fillText(price(v),w-70,y(v)+4)}
- ctx.beginPath();ctx.strokeStyle='#315ff5';ctx.lineWidth=1.8
- a.forEach((k,i)=>{const x=(i+.5)*dx;ctx.lineTo(x,y(k.c))
- if(i%(w<550?45:18)===0){ctx.fillStyle='#687997';ctx.fillText(maTime(k.t).slice(5),x,h-6)}});ctx.stroke()
+ const w=el.clientWidth,h=el.clientHeight,dpr=window.devicePixelRatio||1
+ if(w<80||!h)return
+ el.width=w*dpr;el.height=h*dpr
+ const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h)
+ const live=eventLivePx(),entry=eventEntryPx()
+ const end=series.length-(xp.offset||0),a=series.slice(Math.max(0,end-90),end).map(k=>({...k}))
+ if(!a.length)return
+ if(!xp.offset&&live){const k=a[a.length-1];k.c=live;k.h=Math.max(k.h,live);k.l=Math.min(k.l,live)}
+ let lo=Math.min(...a.map(k=>k.l),live??Infinity,entry??Infinity),hi=Math.max(...a.map(k=>k.h),live??-Infinity,entry??-Infinity)
+ const pad=(hi-lo)*.08||hi*.001||1;lo-=pad;hi+=pad
+ const axis=w<560?78:108,y=v=>16+(hi-v)/(hi-lo||1)*(h-48),dx=(w-axis-8)/a.length,m=w-axis
+ ctx.font='12px Arial';ctx.textBaseline='middle'
+ for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3,yy=y(v);ctx.strokeStyle='#e8eef8';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(m,yy);ctx.stroke();if([live,entry].every(p=>!(p>0)||Math.abs(y(p)-yy)>14)){ctx.fillStyle='#687997';ctx.textAlign='left';ctx.fillText(fm(v,2),m+6,yy)}}
+ a.forEach((k,i)=>{
+  const x=(i+.5)*dx,up=k.c>=k.o,col=up?'#0bb48a':'#f45164',bw=Math.max(2,dx*.62)
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1
+  ctx.beginPath();ctx.moveTo(x,y(k.h));ctx.lineTo(x,y(k.l));ctx.stroke()
+  ctx.fillRect(x-bw/2,y(Math.max(k.o,k.c)),bw,Math.max(1,y(Math.min(k.o,k.c))-y(Math.max(k.o,k.c))))
+  if(i%(w<550?45:18)===0){ctx.fillStyle='#687997';ctx.textAlign='center';ctx.fillText(maTime(k.t).slice(5),x,h-10)}
+ })
+ const tags=[]
+ const mark=(v,col,label,side)=>{
+  if(!(v>0))return
+  const yy=clamp(y(v),16,h-32)
+  ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(m,yy);ctx.stroke();ctx.setLineDash([])
+  tags.push({v,col,label,side,yy})
  }
- plot();dragPlot(el,()=>90,v=>{xp.offset=clamp(xp.offset+v,0,xp.series.length-90);plot()},()=>{xp.offset=0;plot()})
+ mark(entry,'#687997','开仓','right')
+ mark(live,'#0bb48a','实时','left')
+ if(tags.length===2&&Math.abs(tags[0].yy-tags[1].yy)<22){tags[0].yy=clamp(tags[0].yy+12,16,h-32);tags[1].yy=clamp(tags[1].yy-12,16,h-32)}
+ for(const tag of tags){
+  const text=fm(tag.v,w<560?2:4),tw=Math.min(axis-8,ctx.measureText(text).width+10),tx=m+4
+  ctx.fillStyle=tag.col;ctx.fillRect(tx,tag.yy-10,tw,20)
+  ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(text,tx+5,tag.yy)
+ }
+ }
+ plot()
+ if(!el.dataset.drag){el.dataset.drag='1';dragPlot(el,()=>90,v=>{const n=eventSeries()?.length||0;xp.offset=clamp((xp.offset||0)+v,0,Math.max(0,n-90));plot()},()=>{xp.offset=0;plot()})}
 }
 
 // The chart owns its history. Its time cursor must never move the live signals.

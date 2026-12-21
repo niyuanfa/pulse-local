@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import worker from '../worker/index.js'
+import {authEnv,loginCookie,loginProof} from './test-session.mjs'
+
+const origin='https://local.test'
+assert.equal((await worker.fetch(new Request(origin+'/api/paper?symbol=BTCUSDT'),{})).status,503)
+const denied=await worker.fetch(new Request(origin+'/'),authEnv)
+assert.equal(denied.status,200)
+const loginHtml=await denied.text()
+assert.match(loginHtml,/登录 Pulse/)
+assert.match(loginHtml,/id="eye"/)
+assert.match(loginHtml,/aria-label="显示密码"/)
+assert.match(loginHtml,/name="password" type="password"/)
+assert.match(loginHtml,/\/api\/login\/challenge\?t=/)
+assert.doesNotMatch(loginHtml,/JSON.stringify\(data\)/)
+assert.equal((await worker.fetch(new Request(origin+'/api/news'),authEnv)).status,401)
+const stale=await worker.fetch(new Request(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:'admin',password:'wrong'})}),authEnv)
+assert.equal(stale.status,401)
+assert.equal(await stale.text(),'页面已更新，请刷新后重试')
+assert.equal((await worker.fetch(new Request(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(await loginProof(worker,authEnv,origin,'wrong'))}),authEnv)).status,401)
+const replay=await loginProof(worker,authEnv,origin)
+assert.equal((await worker.fetch(new Request(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(replay)}),authEnv)).status,200)
+const reused=await worker.fetch(new Request(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(replay)}),authEnv)
+assert.equal(reused.status,401)
+assert.equal(await reused.text(),'登录校验已过期，请再试一次')
+const cookie=await loginCookie(worker,authEnv,origin)
+const page=await worker.fetch(new Request(origin+'/',{headers:{cookie}}),authEnv)
+assert.equal(page.status,200)
+assert.match(await page.text(),/加密行情分析台/)
+assert.equal((await worker.fetch(new Request(origin+'/api/events/agent',{headers:{cookie}}),{...authEnv,DB:{prepare(){return{bind(){return this},first:async()=>null,all:async()=>({results:[]}),run:async()=>({meta:{changes:0}})}},exec:async()=>{}}})).status,200)
+console.log('站点登录、未授权拦截和错误密码拒绝通过')

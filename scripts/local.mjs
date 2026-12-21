@@ -1,12 +1,22 @@
-import { eventAgent } from './event-agent.mjs'
+import { tickEvents } from './event-agent.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+function loadEnv(file) {
+  if (!existsSync(file)) return
+  for (const line of readFileSync(file, 'utf8').split(/\n/)) {
+    const match = line.match(/^([A-Z0-9_]+)=(.*)$/)
+    if (match && process.env[match[1]] == null) process.env[match[1]] = match[2].replace(/^['"]|['"]$/g, '')
+  }
+}
+
 // Compose the published worker from the current sources before serving it.
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+loadEnv('.env')
+loadEnv('.dev.vars')
 await import('./compose.mjs')
 const {default: worker} = await import('../worker/index.js')
 const port = Number(process.env.PORT || 3000)
@@ -19,20 +29,35 @@ db.exec('PRAGMA busy_timeout=5000')
 if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_session'").get()) {
   db.exec(readFileSync('drizzle/0001_paper_session.sql','utf8'))
 }
-// Adapt just the D1 methods used by the existing paper ledger.
-const env = { DB: {
-  prepare(sql) {
-    const statement = db.prepare(sql)
-    return { bind(...args) {
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='event_agent'").get()) {
+  db.exec(readFileSync('drizzle/0002_event_agent.sql','utf8'))
+}
+// Adapt the D1 methods used by the paper ledger and event agent.
+const env = {
+  AUTH_USER: process.env.AUTH_USER,
+  AUTH_PASSWORD: process.env.AUTH_PASSWORD,
+  AUTH_SECRET: process.env.AUTH_SECRET,
+  SILICONFLOW_API_KEY: process.env.SILICONFLOW_API_KEY,
+  PULSE_MODEL: process.env.PULSE_MODEL,
+  DB: {
+    prepare(sql) {
+      const statement = db.prepare(sql)
+      const bound = args => ({
+        first: async () => statement.get(...args) ?? null,
+        all: async () => ({results: statement.all(...args)}),
+        run: async () => ({meta: statement.run(...args)})
+      })
       return {
-        first: () => statement.get(...args) ?? null,
-        run: () => ({meta:statement.run(...args)})
+        bind(...args) { return bound(args) },
+        first: async () => statement.get() ?? null,
+        all: async () => ({results: statement.all()}),
+        run: async () => ({meta: statement.run()})
       }
-    } }
+    },
+    exec: async sql => { db.exec(sql) }
   }
-} }
+}
 
-const agent=eventAgent(db)
 let agentTimer
 const server = createServer(async (req,res) => {
   function fail(code, message) {
@@ -50,7 +75,7 @@ const server = createServer(async (req,res) => {
     if (!['GET','POST','HEAD'].includes(req.method)) return fail(405,'不支持此请求')
     let body
     if (req.method==='POST') {
-      if(!['/api/paper/sync','/api/events/agent'].includes(url.pathname)) return fail(404,'接口不存在')
+      if(!['/api/paper/sync','/api/events/agent','/api/login','/api/logout'].includes(url.pathname)) return fail(404,'接口不存在')
       const parts=[]
       let size=0
       for await (const chunk of req) {
@@ -60,26 +85,20 @@ const server = createServer(async (req,res) => {
       }
       body=Buffer.concat(parts)
     }
-    if(url.pathname==='/api/events/agent'){
-      if(req.method==='POST'){
-        if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return fail(403,'仅允许本地页面控制')
-        try{agent.control(JSON.parse(body.toString()))}catch(e){return fail(400,e.message)}
-        void agent.tick()
-      }
-      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'})
-      return res.end(JSON.stringify(agent.status()))
-    }
     const request = new Request(url, {method:req.method==='HEAD'?'GET':req.method, headers:req.headers, body})
     const response = await worker.fetch(request,env)
     let output = Buffer.from(await response.arrayBuffer())
-    if (url.pathname==='/' && response.ok) {
+    if (url.pathname==='/' && response.ok && output.includes('Pulse')) {
       output=Buffer.from(output.toString('utf8')
         .replaceAll('云端','本地')
         .replace('前向测试 · 只统计启动后的交易','本地模拟 · 只统计启动后的交易')
         .replace('本地快照读取失败，等待重新同步。','本地账本暂无可用快照，请同步账本。')
         .replace('<title>Pulse','<title>Pulse 本地版'))
     }
-    res.writeHead(response.status,{...Object.fromEntries(response.headers),'content-length':output.length,'x-content-type-options':'nosniff','x-frame-options':'DENY'})
+    const headers = {...Object.fromEntries(response.headers),'content-length':output.length,'x-content-type-options':'nosniff','x-frame-options':'DENY'}
+    const cookie = response.headers.get('set-cookie')
+    if (cookie) headers['set-cookie'] = cookie
+    res.writeHead(response.status, headers)
     res.end(req.method==='HEAD'?undefined:output)
   } catch(error) {
     console.error(error.message)
@@ -93,8 +112,8 @@ server.once('error', error=>{
   process.exitCode=1
 })
 server.listen(port,'127.0.0.1',()=>{
-  agentTimer=setInterval(()=>agent.tick(),2000)
-  void agent.tick()
+  agentTimer=setInterval(()=>tickEvents(env),2000)
+  void tickEvents(env)
   console.log('Pulse 本地版  http://127.0.0.1:'+server.address().port)
   console.log('模拟账本  '+file+'\n按 Ctrl+C 结束')
 })

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import worker from '../worker/index.js'
+import {authEnv,loginCookie} from './test-session.mjs'
 const src=page.split('<script>')[1].split('</script>')[0]
 const context={assert, ResizeObserver:class{},document:{addEventListener(){},querySelector(){return {}}},console}
 vm.runInNewContext(src.split('for(let [a,b] of Object.entries({alerts:')[0]+`
@@ -28,7 +29,8 @@ assert.equal(analyze('ETF 净流出，机构减持').d,-1)
 assert.equal(analyze('市场保持观望').d,0)
 assert.equal(analyze('否认减持').d,0)
 `,context)
-const req=path=>worker.fetch(new Request('https://local.test'+path))
+const cookie=await loginCookie(worker,authEnv)
+const req=path=>worker.fetch(new Request('https://local.test'+path,{headers:{cookie}}),authEnv)
 assert.equal((await req('/')).status,200)
 assert.equal((await req('/api/fapi/v1/klines?symbol=BAD')).status,404)
 assert.equal((await req('/api/foo?symbol=BTCUSDT')).status,404)

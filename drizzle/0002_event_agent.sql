@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS event_agent(id INTEGER PRIMARY KEY, state TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS event_trials(id INTEGER PRIMARY KEY, pair TEXT, term INTEGER, result TEXT, record TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS event_recent ON event_trials(pair,term,id);
+CREATE UNIQUE INDEX IF NOT EXISTS event_single_open ON event_trials((1)) WHERE result IS NULL;
+CREATE TABLE IF NOT EXISTS event_lock(id INTEGER PRIMARY KEY, until INTEGER NOT NULL, token TEXT NOT NULL);

@@ -20,7 +20,7 @@ body{margin:0;background:#f5f7fb;color:var(--ink);font:14px/1.5 Inter,-apple-sys
 
 </style></head>
 <body>
-<header><div class="shell row"><button class="brand" data-tab="0"><svg viewBox="0 0 36 36" width="36" height="36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#315ff5"/><path d="M6 21h5l4-11 6 17 4-12 2 6h3" fill="none" stroke="white" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse</button><nav></nav><div class="actions row"><button id="status" class="status gold" data-act="source"></button><span class="divider"></span><button class="ib" data-act="refresh" aria-label="刷新数据"></button><button class="ib" data-act="alerts" aria-label="提醒记录"></button><button class="ib" data-act="settings" aria-label="设置"></button></div></div></header>
+<header><div class="shell row"><button class="brand" data-tab="0"><svg viewBox="0 0 36 36" width="36" height="36"><rect x="1" y="1" width="34" height="34" rx="10" fill="#315ff5"/><path d="M6 21h5l4-11 6 17 4-12 2 6h3" fill="none" stroke="white" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse</button><nav></nav><div class="actions row"><button id="status" class="status gold" data-act="source"></button><span class="divider"></span><button class="ib" data-act="refresh" aria-label="刷新数据"></button><button class="ib" data-act="alerts" aria-label="提醒记录"></button><button class="ib" data-act="settings" aria-label="设置"></button><button class="secondary" data-act="logout">退出</button></div></div></header>
 <main class="shell"><div id="strip"></div><div id="main"></div><footer class="between"><span id="info"></span><button data-act="method">指标说明与风险提示</button></footer></main>
 <dialog id="modal"><div class="between cardhead"><h2 id="title"></h2><button data-act="close" class="ib" aria-label="关闭"></button></div><div id="body" class="stack"></div></dialog>
 <div class="toast" hidden role="status"></div>
@@ -83,7 +83,7 @@ function spark(i,q){
 }
 function strip(){
  const scroll=$('#strip').scrollLeft
- $('#strip').innerHTML=coins.map((n,i)=>{let q=opts.demo?data.quotes[i]:cachedQuotes[i]|| (data.live?data.quotes[i]:null);return '<button aria-busy="'+(pendingCoin===i)+'" class="coin '+(idx===i?'active':'')+'" data-coin="'+i+'"><span class="row">'+icon(i)+'<b>'+n+'<span class="pair">/USDT</span></b><span class="move '+(q?color(q.change):'')+'">'+(q?.change!=null?pct(q.change):'—')+'</span></span><strong>'+price(q?.p,i)+'</strong>'+(q?spark(i,q):'')+'</button>'}).join('')
+ $('#strip').innerHTML=coins.map((n,i)=>tab===7&&i>1?'':(()=>{let q=opts.demo?data.quotes[i]:cachedQuotes[i]|| (data.live?data.quotes[i]:null);return '<button aria-busy="'+(pendingCoin===i)+'" class="coin '+(idx===i?'active':'')+'" data-coin="'+i+'"><span class="row">'+icon(i)+'<b>'+n+'<span class="pair">/USDT</span></b><span class="move '+(q?color(q.change):'')+'">'+(q?.change!=null?pct(q.change):'—')+'</span></span><strong>'+price(q?.p,i)+'</strong>'+(q?spark(i,q):'')+'</button>'})()).join('')
  $('#strip').scrollLeft=scroll
 }
 function periods(chart=false){return '<div class="times">'+Object.keys(tfs).map(t=>'<button data-'+(chart?'chart':'tf')+'="'+t+'" class="'+((chart?(requested||plotFrame()):tf)===t?'active':'')+'">'+t+'</button>').join('')+'</div>'}
@@ -261,6 +261,7 @@ function action(n){
  case 'source':modal('行情连接','<div id="connectionReport" class="stack">'+connectionReport()+'</div><button class="primary" data-act="connect">连接币安行情</button><button class="secondary" data-act="demo">使用演示模式</button>');break
  case 'connect':case 'demo':opts.demo=n==='demo';if(!opts.demo)opts.auto=true;save('opts',opts);close();stopQuotes();quoteFeed.tries=0;health.quotes='';reset();loadNews();break
  case 'settings':modal('设置',toggle('auto','WebSocket 实时行情与自动刷新')+toggle('notify','入场、反转与双均线提醒')+'<div class="note">仅在页面打开且连接币安时，提示当前币种新出现的收盘信号。双均线按独立策略周期监测。演示数据不会触发提醒。</div><button class="secondary" data-act="source">行情连接设置</button>');break
+ case 'logout':fetch('/api/logout',{method:'POST'}).finally(()=>location.reload());break
  case 'indicators':modal('图表指标',toggle('ema7','EMA 7 · 短期均线')+toggle('ema25','EMA 25 · 中期均线')+toggle('volume','成交额')+'<small>仅影响图表显示，信号仍按完整指标计算。</small>');break
  case 'alerts':modal('提醒记录',logs.length?logs.map(a=>'<p>'+esc(a)+'</p>').join('')+'<button class="secondary" data-act="clear">清空记录</button>':'<div class="note">暂无实时提醒。连接币安后，当前币种和周期出现新的入场或反转信号时，提醒会保留在这里。</div><button class="secondary" data-tab="1">查看历史信号</button>');break
  case 'clear':logs=[];save('logs',logs);action('alerts');break
@@ -297,6 +298,7 @@ async function get(url,timeout=5500){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout)
  try{
   const r=await fetch(url,{signal:ctl.signal,credentials:url.startsWith('/')?'same-origin':'omit',cache:'no-store'})
+  if(r.status===401){location.reload();throw Error('需要登录')}
   if(!r.ok)throw Error('HTTP '+r.status)
   return await r.json()
  }finally{clearTimeout(timer)}

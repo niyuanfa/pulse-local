@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pulse-local",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-21",
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pulse-local",
+      "database_id": "ab0a2578-1057-4efe-809e-9ef553acf868",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

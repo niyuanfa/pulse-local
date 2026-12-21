@@ -2,6 +2,7 @@ import {page} from './assemble.mjs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import worker from '../worker/index.js'
+import {authEnv,loginCookie} from './test-session.mjs'
 const prelude=page.split('<script>')[1].split('for(let [a,b] of Object.entries({alerts:')[0]
 const ctx={assert,console,document:{querySelector(){return {}},addEventListener(){}},navigator:{onLine:true},ResizeObserver:class{}}
 vm.runInNewContext(prelude+`
@@ -95,7 +96,8 @@ opts.demo=true
 assert(forecastBlocked(now))
 assert(!btcCard().includes('入场价'))
 `,ctx)
-const route=async s=>worker.fetch(new Request('https://local.test/api/fapi/v1/klines?symbol='+s+'&interval=1m&limit=1000'))
+const cookie=await loginCookie(worker,authEnv)
+const route=async s=>worker.fetch(new Request('https://local.test/api/fapi/v1/klines?symbol='+s+'&interval=1m&limit=1000',{headers:{cookie}}),authEnv)
 assert.equal((await route('BTCUSDT')).status,404)
 assert.equal((await route('ETHUSDT')).status,404)
 console.log('BTC horizon, sample separation, factors, freshness, scenarios, locks, expiry and API tests passed')

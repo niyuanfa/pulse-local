@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 import worker from '../worker/index.js'
+import {authEnv,loginCookie} from './test-session.mjs'
 import {page} from './assemble.mjs'
 const prelude=page.split('<script>')[1].split('for(let [a,b] of Object.entries({alerts:')[0]
 const ctx={assert,console,document:{addEventListener(){},querySelector(){return {}}},ResizeObserver:class{}}
@@ -51,7 +52,8 @@ for(const d of [1,-1]){
 }
 `,{assert})
 for(const x of ['indexPriceKlines?pair=BTCUSDT&interval=1m&limit=1500','premiumIndex?symbol=ADAUSDT','depth?symbol=DOGEUSDT&limit=20','klines?symbol=SOLUSDT&interval=15m&limit=240&endTime=1700000000000']){
- let r=await worker.fetch(new Request('https://test/api/fapi/v1/'+x))
+ let cookie=await loginCookie(worker,authEnv,'https://test')
+ let r=await worker.fetch(new Request('https://test/api/fapi/v1/'+x,{headers:{cookie}}),authEnv)
  assert.equal(r.status,404)
 }
 console.log('Leverage, funding, liquidation, EV, time split and price routes passed')

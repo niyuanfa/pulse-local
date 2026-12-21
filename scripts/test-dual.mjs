@@ -2,6 +2,7 @@ import {page} from './assemble.mjs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import worker from '../worker/index.js'
+import {authEnv,loginCookie} from './test-session.mjs'
 const prelude=page.split('<script>')[1].split('for(let [a,b] of Object.entries({alerts:')[0]
 const context={assert,console,document:{querySelector(){return {}},addEventListener(){}},ResizeObserver:class{}}
 vm.runInNewContext(prelude+`
@@ -80,7 +81,8 @@ for(const d of [-1,1]){
 assert.equal(maSettlement(-1,100,100,1,.05),null)
 `,context)
 for(const interval of ['1h','4h','1d','1w']){
- const resp=await worker.fetch(new Request('https://site.test/api/fapi/v1/klines?symbol=BTCUSDT&interval='+interval+'&limit=499'))
+ const cookie=await loginCookie(worker,authEnv,'https://site.test')
+ const resp=await worker.fetch(new Request('https://site.test/api/fapi/v1/klines?symbol=BTCUSDT&interval='+interval+'&limit=499',{headers:{cookie}}),authEnv)
  assert.equal(resp.status,404)
 }
 console.log('Dual MA: 6 lines, both sides, timeframe filter, breakout and first retest, levels, exit order, add sizing, fees, event deduplication, history and REST passed')
